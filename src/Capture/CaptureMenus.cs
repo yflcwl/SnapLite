@@ -37,6 +37,17 @@ namespace SnapLite
             }
         }
 
+        internal static void ChangeUnit(NumericUpDown input, int maximum, decimal dpi, bool dip)
+        {
+            decimal factor = dip ? 1m / dpi : dpi;
+            int digits = dip ? 2 : 0;
+            decimal value = Math.Round(input.Value * factor, digits, MidpointRounding.AwayFromZero);
+            input.DecimalPlaces = digits;
+            input.Minimum = dip ? Math.Round(1m / dpi, digits) : 1;
+            input.Maximum = dip ? Math.Round(maximum / dpi, digits) : maximum;
+            input.Value = Math.Max(input.Minimum, Math.Min(input.Maximum, value));
+        }
+
         void SetSize()
         {
             using (Panel panel = new Panel())
@@ -46,21 +57,21 @@ namespace SnapLite
                 ComboBox unit = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Bounds = new Rectangle(227, 42, 75, 28) };
                 unit.Items.AddRange(new [] {"px","DIP"});
                 unit.SelectedIndex = 0;
-                float dpi;
-                using (Graphics g = CreateGraphics()) dpi = g.DpiX / 96f;
+                decimal dpi = MonitorScale(View(area).Location);
                 unit.SelectedIndexChanged += delegate
                 {
-                    decimal factor = unit.SelectedIndex == 0 ? (decimal)dpi : 1m / (decimal)dpi;
-                    w.Value = Math.Min(w.Maximum, Math.Max(1, Math.Round(w.Value * factor)));
-                    h.Value = Math.Min(h.Maximum, Math.Max(1, Math.Round(h.Value * factor)));
+                    ChangeUnit(w, source.Width, dpi, unit.SelectedIndex == 1);
+                    ChangeUnit(h, source.Height, dpi, unit.SelectedIndex == 1);
                 };
                 CheckBox keep = new CheckBox { Text = "锁定输入的宽高比", Checked = ratio > 0, Bounds = new Rectangle(15, 82, 235, 28) };
                 panel.Controls.AddRange(new Control[] { w, h, unit, keep,
                     new Label { Text = "宽度", Location = new Point(15, 15) }, new Label { Text = "高度", Location = new Point(120, 15) } });
-                if (!Prompt("选区尺寸", panel)) return;
-                ratio = keep.Checked ? (float)(w.Value / h.Value) : 0;
-                float scaleFactor = unit.SelectedIndex == 0 ? 1 : dpi;
-                ResizeArea(area.X, area.Y, (int)Math.Round((float)w.Value * scaleFactor), (int)Math.Round((float)h.Value * scaleFactor));
+                if (!Prompt("选区尺寸 · 左上角屏幕缩放 " + Math.Round(dpi * 100) + "%", panel)) return;
+                decimal factor = unit.SelectedIndex == 0 ? 1 : dpi;
+                int width = Math.Max(1, (int)Math.Round(w.Value * factor, MidpointRounding.AwayFromZero));
+                int height = Math.Max(1, (int)Math.Round(h.Value * factor, MidpointRounding.AwayFromZero));
+                ratio = keep.Checked ? (float)width / height : 0;
+                ResizeArea(area.X, area.Y, width, height);
                 Rebuild();
             }
         }
@@ -161,6 +172,18 @@ namespace SnapLite
             {
                 ToolStripMenuItem sizes = new ToolStripMenuItem("尺寸与比例");
                 sizes.DropDownItems.Add("输入宽高…", null, delegate { SetSize(); });
+                foreach (Size preset in new [] { new Size(256,256), new Size(640,480), new Size(800,600),
+                    new Size(1280,720), new Size(1920,1080), new Size(2560,1440), new Size(3840,2160) })
+                {
+                    if (preset.Width > source.Width || preset.Height > source.Height) continue;
+                    sizes.DropDownItems.Add(preset.Width + " × " + preset.Height + " px", null, delegate
+                    {
+                        ratio = 0;
+                        ResizeArea(area.X, area.Y, preset.Width, preset.Height);
+                        Rebuild();
+                    });
+                }
+                sizes.DropDownItems.Add(new ToolStripSeparator());
                 foreach (string pair in new [] { "自由", "16:9", "4:3", "1:1" })
                 {
                     sizes.DropDownItems.Add(pair, null, delegate

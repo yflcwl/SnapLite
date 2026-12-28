@@ -8,7 +8,7 @@ namespace SnapLite
 {
     internal partial class CaptureForm
     {
-        readonly ToolTip tip = new ToolTip { InitialDelay = 320, ReshowDelay = 120 };
+        ToolTip tip;
         ContextMenuStrip popup;
         readonly Dictionary<string, Rectangle> buttons = new Dictionary<string, Rectangle>();
         static readonly Dictionary<string, string> labels = new Dictionary<string, string>
@@ -132,6 +132,7 @@ namespace SnapLite
                     return;
                 }
                 string dimensions = focus.Width + " × " + focus.Height + " px";
+                if (!editing && !picking) dimensions += "   ·   层级 " + (level + 1);
                 if(selected.Count>0 || (tool!="" && tool!="select" && tool!="lasso")){
                     Mark current=StyleForTool();
                     bool font=current.Kind=="text" || current.Kind=="number";
@@ -201,9 +202,10 @@ namespace SnapLite
 
         void DrawBar(Graphics g, Rectangle r)
         {
-            Rectangle monitor = LocalArea(Screen.FromPoint(PointToScreen(new Point(r.Right - 1, r.Bottom - 1))).Bounds, desktop);
+            Point corner = new Point(r.Right - 1, r.Bottom - 1);
+            Rectangle monitor = LocalArea(Screen.FromPoint(PointToScreen(corner)).Bounds, desktop);
             int n = labels.Count - (mode == "pinEdit" ? 0 : 1) - (live ? 0 : 1);
-            uiScale = Math.Min(g.DpiX / 96f, (monitor.Width - 44f) / (n * 34));
+            uiScale = Math.Min((float)MonitorScale(corner), (monitor.Width - 12f) / (n * 34 + 24));
             int step = (int)(34 * uiScale), gap = (int)(6 * uiScale);
             int width = step * n + gap * 4, height = step + 12;
             int left = Math.Max(monitor.Left + 6, Math.Min(monitor.Right - width - 6, r.Right - width));

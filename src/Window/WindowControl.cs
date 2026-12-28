@@ -22,12 +22,12 @@ namespace SnapLite
         private readonly MouseHook _mouseHook;
         private readonly WindowMenu _windowMenu;
         private readonly NotifyIcon _notifyIcon;
-        private readonly ContextMenuStrip _trayMenu;
-        private readonly ToolStripMenuItem _pickModeItem;
-        private readonly ToolStripMenuItem _pinnedListMenu;
-        private readonly ToolStripMenuItem _unpinAllItem;
-        private readonly ToolStripMenuItem _autostartItem;
-        private readonly ToolStripMenuItem _adminItem;
+        private ContextMenuStrip _trayMenu;
+        private ToolStripMenuItem _pickModeItem;
+        private ToolStripMenuItem _pinnedListMenu;
+        private ToolStripMenuItem _unpinAllItem;
+        private ToolStripMenuItem _autostartItem;
+        private ToolStripMenuItem _adminItem;
         private readonly System.Windows.Forms.Timer _pickTimer;
         private MenuActivatorForm _menuActivator;
         private MouseRepairForm _mouseRepairForm;
@@ -86,7 +86,7 @@ namespace SnapLite
             else if (message == NativeMethods.WM_HOTKEY)
             {
                 var action=keys.Match(wParam.ToInt32());
-                if (action!=null && !_pickMode) OnHotkey(action);
+                if (action!=null && !_pickMode) Dispatch(action);
             }
             else if (message==Program.CommandMessage)
             {
@@ -176,7 +176,7 @@ namespace SnapLite
         {
             int count = _windows.PinnedCount;
             _notifyIcon.Text = count == 0 ? "SnapLite · 轻截" : "SnapLite · 已置顶 " + count + " 个窗口";
-            _notifyIcon.Icon = Ui.TrayIcon(count!=0);
+            _notifyIcon.Icon = TrayIcons.Get(count!=0);
         }
 
         private void ShowBalloon(string title, string text, ToolTipIcon icon)

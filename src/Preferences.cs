@@ -147,7 +147,21 @@ namespace SnapLite
                 case 4:
                     Group("本地文字识别");
                     Choice("识别引擎","所有图片均在本机处理","ocrEngine",new[]{"windows","paddle"},new[]{"Windows OCR","PaddleOCR · 可选"});
-                    Choice("识别语言","Windows OCR 需要对应的系统语言包","ocrLanguage",new[]{"auto","zh-Hans-CN","en-US","ja-JP","ko-KR"},new[]{"自动","简体中文","英语","日语","韩语"});
+                    var languages=new System.Collections.Generic.List<string>{"auto"};
+                    var titles=new System.Collections.Generic.List<string>{"自动"};
+                    try{
+                        foreach(var language in Windows.Media.Ocr.OcrEngine.AvailableRecognizerLanguages){
+                            languages.Add(language.LanguageTag);
+                            titles.Add(language.DisplayName);
+                        }
+                    }catch(System.Runtime.InteropServices.COMException){}
+                    string saved=Settings.Get("ocrLanguage","auto");
+                    if(!languages.Contains(saved)){
+                        languages.Add(saved);
+                        titles.Add(saved+" · 未安装");
+                    }
+                    Choice("识别语言","列出已安装的 Windows OCR 语言","ocrLanguage",languages.ToArray(),titles.ToArray());
+                    Row("可选引擎",System.IO.File.Exists(Recognition.PaddlePath)?"已找到本地 Python 环境，识别时检查模型":"未找到 models\\paddle 环境，可使用 Windows OCR",null);
                     Row("快速识别","直接框选并复制文字，不保存截图",null);
                     Row("原位识别","在原图上拖选、复制或粘贴，Esc 返回",null);break;
                 case 5:
@@ -172,7 +186,7 @@ namespace SnapLite
                     retry.Click+=delegate{keys.Pause(false);SelectPage(6);};
                     Row("全局注册状态","右键按键框可排除指定程序",retry);
                     for(int i=0;i<Hotkeys.Commands.Length;i++){
-                        var hint=keys.Paused?"已暂停":keys.Active(i)?"已启用":keys.Bindings[i]==Keys.None?"未设置":"被占用，请重设或重试";
+                        var hint=keys.Paused?"已暂停":keys.Active(i)?"已启用":keys.Bindings[i]==Keys.None?"未设置":keys.Suppressed(i)?"当前程序已排除":"被占用，请重设或重试";
                         Shortcut(Hotkeys.Names[i],hint,"key."+Hotkeys.Commands[i],i<Hotkeys.Defaults.Length?Hotkeys.Defaults[i]:Keys.None,i);
                     }
                     break;
@@ -200,12 +214,15 @@ namespace SnapLite
                     break;
                 case 9:
                     Group("屏幕触发角");
-                    Choice("触发位置","指针停留在主屏幕角落时截图","corner",new[]{"off","tl","tr","bl","br"},new[]{"关闭","左上角","右上角","左下角","右下角"});
+                    Choice("触发位置","指针停留在指定角落时执行一次","corner",new[]{"off","tl","tr","bl","br"},new[]{"关闭","左上角","右上角","左下角","右下角"});
+                    Choice("触发动作","默认开始截图","cornerAction",Hotkeys.Commands,Hotkeys.Names);
+                    Switch("所有显示器","关闭时只响应主屏幕","cornerAll",false);
+                    Number("停留时间","毫秒，默认 500","cornerDelay",500,200,5000);
                     Row("兼容性","旧工具关闭后，可在快捷键页面重试注册",null);
                     Row("便携模式","配置和历史保存在程序目录，不自动检查更新",null);break;
                 case 10:
                     Group("SnapLite  /  轻截");
-                    Row("Windows 11  ·  x64","本地便携版   0.2.0",null);
+                    Row("Windows 11  ·  x64","本地便携版   0.3.0",null);
                     Row("窗口置顶","集成自 WindowTopMost",null);
                     Row("第三方组件","本地扫码使用 ZXing.Net，许可说明随程序提供",null);break;
             }
@@ -297,7 +314,11 @@ namespace SnapLite
                 menu.Items.Add(new ToolStripLabel("排除程序，用逗号分隔"));
                 var text=new ToolStripTextBox{Text=Settings.Get(except,""),AutoSize=false,Width=210};
                 menu.Items.Add(text);
-                menu.Closed+=delegate{if(text.Text!=Settings.Get(except,""))Settings.Set(except,text.Text);};
+                menu.Closed+=delegate{
+                    if(text.Text==Settings.Get(except,""))return;
+                    Settings.Set(except,text.Text);
+                    if(!keys.RefreshExclusions())MessageBox.Show("无法监听程序切换，排除的按键仅忽略，仍会被占用。","SnapLite");
+                };
                 field.ContextMenuStrip=menu;
                 field.Disposed+=delegate{menu.Dispose();};
             }

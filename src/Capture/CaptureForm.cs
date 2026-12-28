@@ -23,6 +23,10 @@ namespace SnapLite
         int frozenRadius;
         float frozenRatio;
         readonly List<Rectangle> windows = new List<Rectangle>();
+        IntPtr controlWindow;
+        int nativeLevels;
+        volatile int controlRequest;
+        static int queryingControls;
         readonly List<Mark> selected = new List<Mark>(), copies = new List<Mark>();
         DrawingLayer layer = new DrawingLayer();
         Bitmap source, preview;
@@ -46,6 +50,15 @@ namespace SnapLite
         struct IconInfo { public int Icon, X, Y; public IntPtr Mask, Color; }
         [DllImport("user32")] static extern bool GetWindowRect(IntPtr hwnd, out Rect rect);
         [DllImport("user32")] static extern IntPtr GetForegroundWindow();
+        [DllImport("user32")] static extern IntPtr MonitorFromPoint(Point point, uint flags);
+        [DllImport("shcore")] static extern int GetDpiForMonitor(IntPtr monitor, int type, out uint x, out uint y);
+
+        decimal MonitorScale(Point local)
+        {
+            local.Offset(desktop.Location);
+            uint x, y;
+            return GetDpiForMonitor(MonitorFromPoint(local, 2), 0, out x, out y) == 0 && x > 0 ? x / 96m : 1m;
+        }
         [DllImport("user32")] static extern IntPtr GetTopWindow(IntPtr parent);
         [DllImport("user32")] static extern IntPtr GetWindow(IntPtr hwnd, int command);
         [DllImport("user32")] static extern bool IsWindowVisible(IntPtr hwnd);
@@ -96,6 +109,9 @@ namespace SnapLite
 
         void Detect()
         {
+            if (nativeLevels > 0 && level >= nativeLevels && windows[windows.Count-1].Contains(mouse)) return;
+            controlRequest++;
+            controlWindow = IntPtr.Zero;
             windows.Clear();
             IntPtr current = GetTopWindow(IntPtr.Zero);
             for (int i = 0; current != IntPtr.Zero && i < 1024; i++, current = GetWindow(current, 2))
@@ -114,9 +130,11 @@ namespace SnapLite
                     Rectangle bounds = Rectangle.Intersect(frame, WindowBounds(child, false));
                     if (bounds.Contains(mouse) && !windows.Contains(bounds)) windows.Add(bounds);
                 }
+                controlWindow = current;
                 break;
             }
             if (windows.Count == 0) windows.Add(LocalArea(Screen.FromPoint(Cursor.Position).Bounds, desktop));
+            nativeLevels = windows.Count;
             level = Math.Min(level, windows.Count - 1);
         }
 
@@ -135,16 +153,22 @@ namespace SnapLite
             this.source = source ?? new Bitmap(desktop.Width, desktop.Height, System.Drawing.Imaging.PixelFormat.Format32bppRgb);
             try
             {
-                if (live) Freeze();
-                FormBorderStyle = FormBorderStyle.None;
-                AutoScaleMode = AutoScaleMode.None;
-                StartPosition = FormStartPosition.Manual;
-                Bounds = desktop;
-                ShowInTaskbar = false;
-                TopMost = true;
-                DoubleBuffered = true;
-                BackColor = Ui.Bg;
-                Cursor = Cursors.Cross;
+                // Only the worker touches the bitmap until the hidden window is ready.
+                var capture = live ? System.Threading.Tasks.Task.Run((Action)Freeze) : null;
+                try
+                {
+                    FormBorderStyle = FormBorderStyle.None;
+                    AutoScaleMode = AutoScaleMode.None;
+                    StartPosition = FormStartPosition.Manual;
+                    Bounds = desktop;
+                    ShowInTaskbar = false;
+                    TopMost = true;
+                    DoubleBuffered = true;
+                    BackColor = Ui.Bg;
+                    Cursor = Cursors.Cross;
+                    if (live && !IsHandleCreated) CreateHandle();
+                }
+                finally { if (capture != null) capture.GetAwaiter().GetResult(); }
                 mouse = new Point(Cursor.Position.X - desktop.X, Cursor.Position.Y - desktop.Y);
                 LayoutImage();
                 if (mode == "window") area = WindowBounds(GetForegroundWindow(), true);
@@ -159,6 +183,24 @@ namespace SnapLite
                 if (savedColors.Count != 0) { palette.Clear(); palette.AddRange(savedColors); }
             }
             catch { Dispose(); throw; }
+        }
+
+        protected override void SetVisibleCore(bool value)
+        {
+            if (value && !Visible)
+            {
+                // Present the painted full-screen frame in one step. Showing the form
+                // first exposes its blank backdrop and flashes over fullscreen video.
+                Opacity = 0;
+                try
+                {
+                    base.SetVisibleCore(true);
+                    Refresh();
+                }
+                finally { Opacity = 1; }
+                return;
+            }
+            base.SetVisibleCore(value);
         }
 
         protected override void OnShown(EventArgs e)
@@ -258,10 +300,11 @@ namespace SnapLite
         {
             if (disposing)
             {
+                controlRequest++;
                 if (source != null) source.Dispose();
                 if (frozen != null) frozen.Dispose();
                 if (preview != null) preview.Dispose();
-                tip.Dispose();
+                if (tip != null) tip.Dispose();
                 if (popup != null) popup.Dispose();
                 try
                 {

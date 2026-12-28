@@ -19,7 +19,7 @@ namespace SnapLite
         }
 
         DataTransferManager manager;
-        InMemoryRandomAccessStream data;
+        IRandomAccessStream data;
 
         public static void Open(Bitmap image)
         {
@@ -46,7 +46,16 @@ namespace SnapLite
             args.Request.Data.Properties.Title="SnapLite";
             args.Request.Data.SetBitmap(RandomAccessStreamReference.CreateFromStream(data));
         }
-        async void Send(Image image)
+        internal static IRandomAccessStream Encode(Image image)
+        {
+            var stream=new InMemoryRandomAccessStream();
+            try{
+                using(var output=stream.GetOutputStreamAt(0).AsStreamForWrite())
+                    image.Save(output,System.Drawing.Imaging.ImageFormat.Png);
+                return stream;
+            }catch{stream.Dispose();throw;}
+        }
+        void Send(Image image)
         {
             try{
                 var factory=(IShare)WindowsRuntimeMarshal.GetActivationFactory(typeof(DataTransferManager));
@@ -57,15 +66,8 @@ namespace SnapLite
                     finally{Marshal.Release(pointer);}
                     manager.DataRequested+=Request;
                 }
-                if(data==null){
-                    data=new InMemoryRandomAccessStream();
-                    using(var bytes=new MemoryStream()){
-                        image.Save(bytes,System.Drawing.Imaging.ImageFormat.Png);
-                        await data.WriteAsync(bytes.ToArray().AsBuffer());
-                    }
-                    if(IsDisposed)return;
-                    data.Seek(0);
-                }
+                if(data==null)data=Encode(image);
+                data.Seek(0);
                 factory.ShowShareUIForWindow(Handle);
             }catch(Exception ex){if(!IsDisposed)Ui.Error(ex);}
         }

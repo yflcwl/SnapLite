@@ -4,6 +4,7 @@ using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
 namespace SnapLite
@@ -16,9 +17,44 @@ namespace SnapLite
         }
         sealed class Selection : CaptureForm
         {
+            public bool Painted;
             internal Selection(Bitmap image,Action<string,Bitmap> output):base(image,"snip",output){}
             protected override void OnShown(EventArgs e){}
+            protected override void OnPaint(PaintEventArgs e){base.OnPaint(e);Painted=true;}
             protected override bool ShowWithoutActivation {get{return true;}}
+        }
+
+        [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr value);
+        [DllImport("user32.dll")] static extern int GetGuiResources(IntPtr process,int type);
+
+        // Explicit opt-in. Freeze the actual desktop, render offscreen and dispose without any output.
+        internal static void MeasureResponse()
+        {
+            SetProcessDpiAwarenessContext(new IntPtr(-4));
+            Application.EnableVisualStyles();
+            Application.SetCompatibleTextRenderingDefault(false);
+            var detect=typeof(CaptureForm).GetMethod("Detect",BindingFlags.NonPublic|BindingFlags.Instance);
+            var desktop=SystemInformation.VirtualScreen;
+            Console.WriteLine("Displays {0}  desktop {1} x {2}",Screen.AllScreens.Length,desktop.Width,desktop.Height);
+            using(var output=new Bitmap(desktop.Width,desktop.Height))
+            using(var self=Process.GetCurrentProcess()){
+                for(int i=0;i<11;i++){
+                    var timer=Stopwatch.StartNew();
+                    using(var editor=new Selection(null,(a,b)=>{b.Dispose();throw new Exception("Unexpected output");})){
+                        var handle=editor.Handle;
+                        detect.Invoke(editor,null);
+                        editor.DrawToBitmap(output,editor.ClientRectangle);
+                        timer.Stop();
+                        if(!editor.Painted)throw new Exception("Missing first paint");
+                        editor.Close();
+                    }
+                    Application.DoEvents();
+                    self.Refresh();
+                    Console.WriteLine("Frame {0}  {1:F2} ms  GDI {2}  USER {3}  handles {4}",i+1,timer.Elapsed.TotalMilliseconds,
+                        GetGuiResources(self.Handle,0),GetGuiResources(self.Handle,1),self.HandleCount);
+                }
+            }
+            Check(History.Files().Length==0 && Application.OpenForms.Count==0,"no history or editors after measurements");
         }
 
         internal static void WindowTarget()
@@ -82,7 +118,34 @@ namespace SnapLite
                 var flags=BindingFlags.Instance|BindingFlags.NonPublic;
                 var window=(MessageWindow)typeof(TrayApplicationContext).GetField("_messageWindow",flags).GetValue(app);
                 var hot=(Hotkeys)typeof(TrayApplicationContext).GetField("keys",flags).GetValue(app);
+                var tray=(NotifyIcon)typeof(TrayApplicationContext).GetField("_notifyIcon",flags).GetValue(app);
+                Check(tray.Visible && tray.Icon!=null && tray.ContextMenuStrip==null && hot.Active(1),"tray ready with hotkeys before menu allocation");
+                var mouseDown=typeof(NotifyIcon).GetMethod("OnMouseDown",flags);
+                Action<MouseButtons> down=button=>mouseDown.Invoke(tray,new object[]{new MouseEventArgs(button,1,0,0,0)});
+                down(MouseButtons.Left);
+                Check(tray.ContextMenuStrip==null,"left click keeps tray menu deferred");
+                down(MouseButtons.Right);
+                var menu=tray.ContextMenuStrip;
+                down(MouseButtons.Right);
+                Check(menu!=null && menu.Items.Count>15 && tray.ContextMenuStrip==menu,"first right click prepares tray menu once");
                 Check(Hotkeys.Defaults[1]==Keys.F3 && hot.Match(101)=="paste","F3 default maps to paste");
+                uint pid;
+                NativeMethods.GetWindowThreadProcessId(NativeMethods.GetForegroundWindow(),out pid);
+                using(var current=Process.GetProcessById((int)pid))
+                using(var other=new MessageWindow())
+                using(var contender=new Hotkeys(other.Handle)){
+                    Settings.Set("except.paste",current.ProcessName+".exe");
+                    hot.Load();
+                    Check(!hot.Active(1) && contender.Change(0,hot.Bindings[1]),"excluded app actually gets its key back");
+                    contender.Pause(true);
+                    hot.Pause(true);hot.Pause(false);
+                    Check(!hot.Active(1),"resume respects foreground exclusions");
+                    contender.Change(0,Keys.None);
+                    contender.Pause(false);
+                    Settings.Set("except.paste",null);
+                    hot.Load();
+                    Check(hot.Active(1) && !contender.Change(0,hot.Bindings[1]),"removing exclusion restores binding");
+                }
                 Action press=()=>{
                     IntPtr result;
                     NativeMethods.SendMessageTimeout(window.Handle,NativeMethods.WM_HOTKEY,new IntPtr(101),IntPtr.Zero,2,1500,out result);

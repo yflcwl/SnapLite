@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.Drawing.Imaging;
+using System.Reflection;
 using System.Windows.Forms;
 
 namespace SnapLite
@@ -35,8 +36,118 @@ namespace SnapLite
                 ProcessCmdKey(ref msg, key);
             }
         }
+        sealed class Target : Form
+        {
+            protected override bool ShowWithoutActivation { get { return true; } }
+        }
+        sealed class Reveal : CaptureForm
+        {
+            public bool Painted;
+            public double PaintedOpacity = -1;
+            public Reveal(Bitmap image) : base(image, "pinEdit", (a,b) => b.Dispose()) { }
+            protected override void OnShown(EventArgs e) { }
+            protected override bool ShowWithoutActivation { get { return true; } }
+            protected override void OnPaint(PaintEventArgs e)
+            {
+                base.OnPaint(e);
+                if (!Painted) { Painted = true; PaintedOpacity = Opacity; }
+            }
+        }
+        static void ControlLevels()
+        {
+            using (var target = new Target { StartPosition = FormStartPosition.Manual, Location = new Point(-16000,-16000), ShowInTaskbar = false })
+            using (var editor = new Editor((a,b) => b.Dispose()))
+            {
+                var strip = new ToolStrip { GripStyle = ToolStripGripStyle.Hidden };
+                strip.Items.Add("One");
+                var button = strip.Items.Add("Two");
+                target.Controls.Add(strip);
+                target.Show();
+                Application.DoEvents();
+                Rectangle bounds = strip.RectangleToScreen(strip.ClientRectangle);
+                Rectangle expected = button.Bounds;
+                Point mouse = new Point(expected.Left + 6, expected.Top + 6);
+                Func<string,FieldInfo> field = name => typeof(CaptureForm).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic);
+                field("desktop").SetValue(editor,bounds);
+                field("mouse").SetValue(editor,mouse);
+                field("area").SetValue(editor,Rectangle.Empty);
+                field("live").SetValue(editor,true);
+                var levels = (System.Collections.Generic.List<Rectangle>)field("windows").GetValue(editor);
+                levels.Add(strip.ClientRectangle);
+                field("controlWindow").SetValue(editor,strip.Handle);
+                IntPtr handle = editor.Handle;
+                editor.Wheel(-120);
+                var timer = System.Diagnostics.Stopwatch.StartNew();
+                while (levels.Count == 1 && timer.ElapsedMilliseconds < 5000) { Application.DoEvents(); System.Threading.Thread.Sleep(5); }
+                Check(levels.Count > 1 && levels[1] == expected && (int)field("level").GetValue(editor) == 1,
+                    "向下滚动应命中没有独立 HWND 的第二个按钮");
+                editor.Wheel(120);
+                Check((int)field("level").GetValue(editor) == 0,"向上滚动返回原生父控件");
+                field("nativeLevels").SetValue(editor,1);
+                levels.Add(new Rectangle(expected.Left+1,expected.Top+1,4,4));
+                field("level").SetValue(editor,1);
+                typeof(CaptureForm).GetMethod("Detect",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(editor,null);
+                Check(levels.Count<3 || levels[2].Contains(mouse),"移动到兄弟控件后清除旧子控件");
+            }
+        }
         public static void Run()
         {
+            Settings.Set("history","1");
+            string[] files=History.Files();
+            Clipboard.SetText("unchanged");
+            using(var reveal=new Reveal(new Bitmap(160,120))){
+                reveal.StartPosition=FormStartPosition.Manual;
+                reveal.Location=new Point(-16000,-16000);
+                reveal.Show();
+                Check(reveal.Painted && reveal.PaintedOpacity==0 && reveal.Opacity==1,"首帧绘制完成前保持透明，完成后一次显示");
+                reveal.Painted=false; reveal.PaintedOpacity=-1;
+                reveal.Hide(); reveal.Show();
+                Check(reveal.Painted && reveal.PaintedOpacity==0 && reveal.Opacity==1,"重新显示时也先绘制后显示");
+                reveal.Close();
+            }
+            Console.WriteLine("PASS first frame painted before overlay is revealed");
+            foreach(Keys key in new[]{Keys.Escape,Keys.C}){
+                using(var editor=new Editor((a,b)=>{b.Dispose();throw new Exception("意外输出图片");})){
+                    Check(typeof(CaptureForm).GetField("tip",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(editor)==null,
+                        "打开编辑器时不提前分配工具提示");
+                    var canvas=(Rectangle)typeof(CaptureForm).GetField("canvas",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(editor);
+                    typeof(CaptureForm).GetField("mouse",BindingFlags.Instance|BindingFlags.NonPublic).SetValue(editor,canvas.Location);
+                    editor.Press(key);
+                    Check(editor.IsDisposed && string.Join("|",files)==string.Join("|",History.Files()),"取消和取色不保存截图");
+                    Check(key==Keys.C?Clipboard.GetText().StartsWith("#"):Clipboard.GetText()=="unchanged","取消不改剪贴板，取色只复制颜色");
+                }
+            }
+            Console.WriteLine("PASS cancel and sample color keep history unchanged");
+            Size adjusted = Size.Empty;
+            using (var editor = new Editor((action,image) =>
+            {
+                using (image) adjusted = image.Size;
+            }))
+            {
+                typeof(CaptureForm).GetField("ratio",BindingFlags.Instance | BindingFlags.NonPublic).SetValue(editor,16f/9);
+                typeof(CaptureForm).GetField("area",BindingFlags.Instance | BindingFlags.NonPublic).SetValue(editor,new Rectangle(0,0,160,90));
+                editor.Press(Keys.Shift | Keys.Up);
+                editor.Press(Keys.Enter);
+                Check(adjusted == new Size(158,89), "固定 16:9 时仍能按高度逐像素缩放");
+            }
+            using (var editor = new Editor((action,image) => { using(image) adjusted=image.Size; }))
+            {
+                typeof(CaptureForm).GetField("ratio",BindingFlags.Instance | BindingFlags.NonPublic).SetValue(editor,1f/3);
+                typeof(CaptureForm).GetField("area",BindingFlags.Instance | BindingFlags.NonPublic).SetValue(editor,new Rectangle(0,0,27,81));
+                editor.Press(Keys.Shift | Keys.Up);
+                editor.Press(Keys.Right);
+                editor.Press(Keys.Enter);
+                Check(adjusted == new Size(27,80), "平移不改变锁定比例微调后的尺寸");
+            }
+            ControlLevels();
+            using (var dimension = new NumericUpDown { Maximum = 1920, Value = 101 })
+            {
+                CaptureForm.ChangeUnit(dimension,1920,1.5m,true);
+                Check(dimension.Value == 67.33m && dimension.Maximum == 1280, "150% 下保留 DIP 小数和上限");
+                CaptureForm.ChangeUnit(dimension,1920,1.5m,false);
+                Check(dimension.Value == 101 && dimension.Maximum == 1920, "切回物理像素无损");
+            }
+            Console.WriteLine("PASS UI Automation child selection, parent wheel, DIP roundtrip and aspect ratio");
             Check(CaptureForm.LocalArea(new Rectangle(-45, 12, 100, 70), new Rectangle(-1920, 0, 3840, 1080)) ==
                 new Rectangle(1875, 12, 100, 70), "跨屏区域偏移");
             Check(CaptureForm.LocalArea(new Rectangle(-50, -10, 100, 30), new Rectangle(0, 0, 1920, 1080)) ==

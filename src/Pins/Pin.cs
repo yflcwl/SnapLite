@@ -52,6 +52,7 @@ namespace SnapLite
             FormBorderStyle = FormBorderStyle.None;
             AutoScaleMode = AutoScaleMode.None;
             StartPosition = FormStartPosition.Manual;
+            MaximumSize = new Size(8192 + 2 * MarginSize, 8192 + 2 * MarginSize);
             ShowInTaskbar = false;
             TopMost = true;
             AllowDrop = true;
@@ -141,7 +142,18 @@ namespace SnapLite
                 Math.Min(16, Math.Max(.01, value)));
             if (view.Width * scale * view.Height * scale > 16000000)
                 scale = Math.Sqrt(16000000.0 / view.Width / view.Height);
-            Size = new Size(2*MarginSize+Math.Max(1, (int)Math.Round(view.Width * scale)), 2*MarginSize+Math.Max(1, (int)Math.Round(view.Height * scale)));
+            int width = 2 * MarginSize + Math.Max(1, (int)Math.Round(view.Width * scale));
+            int height = 2 * MarginSize + Math.Max(1, (int)Math.Round(view.Height * scale));
+            // Form.Size clamps even borderless windows to MaxWindowTrackSize, including the shadow.
+            var limit = SystemInformation.MaxWindowTrackSize;
+            if (width > limit.Width || height > limit.Height)
+            {
+                const uint noZOrder = 4;
+                if (!NativeMethods.SetWindowPos(Handle, IntPtr.Zero, 0, 0, width, height,
+                    NativeMethods.SWP_NOMOVE | NativeMethods.SWP_NOACTIVATE | noZOrder))
+                    throw new System.ComponentModel.Win32Exception();
+            }
+            else Size = new Size(width, height);
             Render();
         }
 

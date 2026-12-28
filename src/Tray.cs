@@ -1,6 +1,5 @@
 using System;
 using System.ComponentModel;
-using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Linq;
@@ -13,11 +12,12 @@ namespace SnapLite
         readonly Pins pins;
         readonly Hotkeys keys;
         readonly Timer click=new Timer(), pending=new Timer();
-        readonly ToolStripMenuItem manage,pause;
+        ToolStripMenuItem manage,pause;
         string planned;
         bool doubleClicked;
         Point? superStart;
         int cornerSince;
+        Point cornerPosition;
         bool cornerLatched;
         readonly Timer cornerTimer=new Timer{Interval=180};
 
@@ -44,6 +44,26 @@ namespace SnapLite
             click.Interval=SystemInformation.DoubleClickTime;
             click.Tick+=delegate{click.Stop();Dispatch(Settings.Get("click","snip"));};
 
+            _notifyIcon=new NotifyIcon{Icon=TrayIcons.Get(false),Text="SnapLite · 轻截",Visible=true};
+            _notifyIcon.MouseDown+=(s,e)=>{
+                if(e.Button==MouseButtons.Right && _trayMenu==null)BuildTrayMenu();
+            };
+            _notifyIcon.MouseDoubleClick+=(s,e)=>{
+                if(e.Button!=MouseButtons.Left)return;
+                click.Stop();doubleClicked=true;Dispatch(Settings.Get("double","settings"));
+            };
+            _notifyIcon.MouseUp+=(s,e)=>{
+                if(e.Button!=MouseButtons.Left){click.Stop();return;}
+                if(doubleClicked){doubleClicked=false;return;}
+                click.Start();
+            };
+            UpdateHook();
+            var failed=keys.Load();
+            if(failed!="")Notify("按键被占用，可从托盘使用或在首选项重新设置。\n"+failed);
+        }
+
+        void BuildTrayMenu()
+        {
             _trayMenu=Ui.Menu();
             var items=_trayMenu.Items;
             Add(items,"开始截图","snip");
@@ -82,19 +102,7 @@ namespace SnapLite
             items.Add(new ToolStripSeparator());
             items.Add("退出 SnapLite",null,delegate{RequestExit();});
             _trayMenu.Opening+=Opening;
-            _notifyIcon=new NotifyIcon{ContextMenuStrip=_trayMenu,Icon=Ui.TrayIcon(false),Text="SnapLite · 轻截",Visible=true};
-            _notifyIcon.MouseDoubleClick+=(s,e)=>{
-                if(e.Button!=MouseButtons.Left)return;
-                click.Stop();doubleClicked=true;Dispatch(Settings.Get("double","settings"));
-            };
-            _notifyIcon.MouseUp+=(s,e)=>{
-                if(e.Button!=MouseButtons.Left){click.Stop();return;}
-                if(doubleClicked){doubleClicked=false;return;}
-                click.Start();
-            };
-            UpdateHook();
-            var failed=keys.Load();
-            if(failed!="")Notify("按键被占用，可从托盘使用或在首选项重新设置。\n"+failed);
+            _notifyIcon.ContextMenuStrip=_trayMenu;
         }
 
         ToolStripMenuItem Add(ToolStripItemCollection list,string text,string command)
@@ -143,26 +151,20 @@ namespace SnapLite
         void CheckCorner(object sender,EventArgs args)
         {
             string corner=Settings.Get("corner","off");
-            var r=Screen.PrimaryScreen.Bounds;
+            var position=Cursor.Position;
+            var r=(Settings.On("cornerAll")?Screen.FromPoint(position):Screen.PrimaryScreen).Bounds;
             var target=new Point(corner.EndsWith("l")?r.Left:r.Right-1,corner.StartsWith("t")?r.Top:r.Bottom-1);
-            if(Cursor.Position!=target || keys.Paused || _pickMode){cornerSince=0;cornerLatched=false;return;}
+            if(position!=target || keys.Paused || _pickMode || Control.MouseButtons!=MouseButtons.None){
+                cornerSince=0;cornerLatched=false;return;
+            }
+            if(cornerPosition!=position){cornerPosition=position;cornerSince=0;cornerLatched=false;}
             if(cornerLatched)return;
             if(cornerSince==0)cornerSince=Environment.TickCount;
-            if(unchecked(Environment.TickCount-cornerSince)>500){cornerLatched=true;Dispatch("snip");}
-        }
-
-        void OnHotkey(string command)
-        {
-            string excludes=Settings.Get("except."+command,"");
-            if(excludes.Length>0){
-                uint pid;NativeMethods.GetWindowThreadProcessId(NativeMethods.GetForegroundWindow(),out pid);
-                try{
-                    using(var process=Process.GetProcessById((int)pid)){
-                        if(Hotkeys.Excluded(excludes,process.ProcessName))return;
-                    }
-                }catch(ArgumentException){return;}
+            if(unchecked(Environment.TickCount-cornerSince)>=Settings.Number("cornerDelay",500,200,5000)){
+                cornerLatched=true;
+                string action=Settings.Get("cornerAction","snip");
+                if(Array.IndexOf(Hotkeys.Commands,action)>=0)Dispatch(action);
             }
-            Dispatch(command);
         }
 
         void Dispatch(string command)
@@ -196,7 +198,7 @@ namespace SnapLite
                         prefs=new Preferences(keys,_autostart);
                         prefs.Updated+=delegate{
                             cornerTimer.Enabled=Settings.Get("corner","off")!="off";
-                            _trayMenu.Font=Ui.Text;
+                            if(_trayMenu!=null)_trayMenu.Font=Ui.Text;
                             UpdateTrayVisual();
                             UpdateHook();
                         };

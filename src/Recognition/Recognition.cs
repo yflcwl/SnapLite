@@ -96,9 +96,10 @@ for box,text,score in items or []:
     if text.strip(): words.append(dict(X=float(min(x)),Y=float(min(y)),Width=float(max(x)-min(x)),Height=float(max(y)-min(y)),Text=text))
 print(json.dumps(dict(Source='PaddleOCR / RapidOCR',Words=words)))""";
 
+        internal static string PaddlePath {get{return Path.Combine(AppDomain.CurrentDomain.BaseDirectory, @"models\paddle\Scripts\python.exe");}}
         internal static OcrPage Extract(Bitmap image, string language, bool paddle)
         {
-            var executable = paddle ? Path.Combine(AppDomain.CurrentDomain.BaseDirectory, @"models\paddle\Scripts\python.exe") : Application.ExecutablePath;
+            var executable = paddle ? PaddlePath : Application.ExecutablePath;
             if (paddle && !File.Exists(executable)) return new OcrPage { Error = PaddleError };
             var start = new ProcessStartInfo(executable, paddle ? PaddleCommand : "--ocr-worker") {
                 UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true,
@@ -109,9 +110,11 @@ print(json.dumps(dict(Source='PaddleOCR / RapidOCR',Words=words)))""";
             {
                 image.Save(buffer, ImageFormat.Png);
                 using (var child = Process.Start(start))
+                using (var results = child.StandardOutput)
+                using (var errors = child.StandardError)
                 {
-                    child.BeginErrorReadLine();
-                    var output = child.StandardOutput.ReadToEndAsync();
+                    var drain = errors.BaseStream.CopyToAsync(Stream.Null, 4096);
+                    var output = results.ReadToEndAsync();
                     var write = Task.Run(delegate {
                         using (var input = child.StandardInput.BaseStream) buffer.WriteTo(input);
                     });
@@ -123,6 +126,7 @@ print(json.dumps(dict(Source='PaddleOCR / RapidOCR',Words=words)))""";
                     if (child.ExitCode != 0 || write.IsFaulted)
                         return new OcrPage { Error = paddle ? PaddleError : WindowsError };
                     write.GetAwaiter().GetResult();
+                    drain.GetAwaiter().GetResult();
                     return new JavaScriptSerializer().Deserialize<OcrPage>(output.GetAwaiter().GetResult().Trim().Split('\n').Last());
                 }
             }

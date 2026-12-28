@@ -16,7 +16,7 @@ namespace SnapLite
             int request=++generation;
             selected.Clear();draft=null;drag=tool="";picking=false;
             inline=null;reading=true;
-            tip.SetToolTip(this,"");
+            if(tip!=null)tip.SetToolTip(this,"");
             Cursor=Cursors.WaitCursor;
             Invalidate();
             try{

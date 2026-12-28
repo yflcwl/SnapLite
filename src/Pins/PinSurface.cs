@@ -18,6 +18,16 @@ namespace SnapLite
         [DllImport("gdi32.dll")] static extern bool DeleteDC(IntPtr hdc);
         [DllImport("gdi32.dll")] static extern IntPtr SelectObject(IntPtr hdc, IntPtr obj);
         [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr obj);
+        [StructLayout(LayoutKind.Sequential, Size = 40)]
+        struct BitmapInfoHeader
+        {
+            public int Size, Width, Height;
+            public short Planes, BitCount;
+            public int Compression, SizeImage, XPelsPerMeter, YPelsPerMeter, ColorsUsed, ColorsImportant;
+        }
+        [DllImport("gdi32.dll", SetLastError = true)]
+        static extern IntPtr CreateDIBSection(IntPtr dc, ref BitmapInfoHeader info, uint usage,
+            out IntPtr bits, IntPtr section, uint offset);
         [DllImport("user32.dll", SetLastError = true)]
         static extern bool UpdateLayeredWindow(IntPtr window, IntPtr screen, IntPtr target, ref Size size,
             IntPtr source, ref Point origin, uint key, ref int blend, int mode);
@@ -177,7 +187,11 @@ namespace SnapLite
             }
             if(inline!=null)inline.Draw(g,r);
             using(var pen=new Pen(selected?Ui.Accent:Color.FromArgb(105,Ui.Line),selected?4:1)){
-                if(r.Width>4 && r.Height>4)g.DrawRectangle(pen,r.X,r.Y,r.Width-1,r.Height-1);
+                g.ResetClip();
+                var outline=Rectangle.Inflate(r,selected?2:1,selected?2:1);
+                if(!selected)outline.Size=new Size(outline.Width-1,outline.Height-1);
+                if(r.Width>4 && r.Height>4)g.DrawRectangle(pen,outline);
+                g.SetClip(r);
                 if(selecting){
                     pen.Color=Ui.Accent;pen.Width=2;
                     g.DrawRectangle(pen,selection);
@@ -195,26 +209,33 @@ namespace SnapLite
         {
             if (!IsHandleCreated || !Visible || IsDisposed || Width <= 0 || Height <= 0) return;
             var size = Size;
-            using (var layer = new Bitmap(size.Width, size.Height, PixelFormat.Format32bppPArgb))
+            // A top-down DIB lets GDI+ paint directly into the premultiplied pixels Windows consumes.
+            var info = new BitmapInfoHeader {
+                Size = 40, Width = size.Width, Height = -size.Height, Planes = 1, BitCount = 32
+            };
+            IntPtr bits;
+            IntPtr surface = CreateDIBSection(IntPtr.Zero, ref info, 0, out bits, IntPtr.Zero, 0);
+            if (surface == IntPtr.Zero) throw new System.ComponentModel.Win32Exception();
+            IntPtr dc = IntPtr.Zero, previous = IntPtr.Zero;
+            try
             {
-                PaintSurface(layer);
-                IntPtr dc = CreateCompatibleDC(IntPtr.Zero);
-                IntPtr surface = layer.GetHbitmap(Color.FromArgb(0));
-                IntPtr previous = SelectObject(dc, surface);
-                try
-                {
-                    var origin = Point.Empty;
-                    // BLENDFUNCTION: AC_SRC_OVER, reserved, window opacity, AC_SRC_ALPHA.
-                    int blend = (1 << 24) | ((opacity * 255 / 100) << 16);
-                    if (!UpdateLayeredWindow(Handle, IntPtr.Zero, IntPtr.Zero, ref size, dc, ref origin, 0, ref blend, 2))
-                        throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
-                }
-                finally
-                {
-                    SelectObject(dc, previous);
-                    DeleteObject(surface);
-                    DeleteDC(dc);
-                }
+                using (var layer = new Bitmap(size.Width, size.Height, size.Width * 4, PixelFormat.Format32bppPArgb, bits))
+                    PaintSurface(layer);
+                dc = CreateCompatibleDC(IntPtr.Zero);
+                if (dc == IntPtr.Zero) throw new System.ComponentModel.Win32Exception();
+                previous = SelectObject(dc, surface);
+                if (previous == IntPtr.Zero) throw new System.ComponentModel.Win32Exception();
+                var origin = Point.Empty;
+                // BLENDFUNCTION: AC_SRC_OVER, reserved, window opacity, AC_SRC_ALPHA.
+                int blend = (1 << 24) | ((opacity * 255 / 100) << 16);
+                if (!UpdateLayeredWindow(Handle, IntPtr.Zero, IntPtr.Zero, ref size, dc, ref origin, 0, ref blend, 2))
+                    throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+            }
+            finally
+            {
+                if (previous != IntPtr.Zero) SelectObject(dc, previous);
+                if (dc != IntPtr.Zero) DeleteDC(dc);
+                DeleteObject(surface);
             }
         }
     }

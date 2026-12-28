@@ -27,6 +27,20 @@ namespace SnapLite
                 result = image;
             }, message => { throw new Exception(message); }))
             {
+                int fullWidth=Math.Min(8192,SystemInformation.MaxWindowTrackSize.Width);
+                var offscreen=new Point(-16000,-16000);
+                using(var wide=new Pin(pins,new Bitmap(fullWidth,48),origin:offscreen)){
+                    wide.Show();
+                    Check(wide.RectangleToScreen(wide.Picture)==new Rectangle(offscreen,new Size(fullWidth,48)),
+                        "阴影不能挤占全屏贴图的原图像素");
+                    wide.Zoom(.8);
+                    wide.Execute("thumbnail");
+                    wide.Execute("thumbnail");
+                    Check(wide.Picture.Width==(int)Math.Round(fullWidth*.8),"退出缩略图后应恢复缩放比例");
+                    wide.Execute("actual");
+                    Check(wide.Picture.Width==fullWidth,"恢复原始尺寸时不能受系统窗口拖动上限影响");
+                    wide.Close();
+                }
                 var origin=new Point(-1350,175);
                 var chart=new Bitmap(320,120);
                 using(var g=Graphics.FromImage(chart)){
@@ -56,16 +70,20 @@ namespace SnapLite
                 }
                 var source = new Bitmap(60, 40);
                 source.SetPixel(0, 0, Color.Red);
+                source.SetPixel(5, 3, Color.FromArgb(128,255,0,0));
                 var data = new DataObject();
                 data.SetImage(source);
+                data.SetData("PNG",new MemoryStream(new byte[]{0,1,2}));
                 pins.Paste(data);
                 var pin = Application.OpenForms.OfType<Pin>().SingleOrDefault();
                 Check(pin != null && pin.Visible && pin.TopMost, "贴图未显示或未置顶");
                 Check(pin.Width>60 && pin.Height>40,"屏幕贴图应留出阴影区域");
-                using(var surface=new Bitmap(pin.Width,pin.Height))
-                using(var graphics=Graphics.FromImage(surface)){
+                using(var surface=new Bitmap(pin.Width,pin.Height,System.Drawing.Imaging.PixelFormat.Format32bppPArgb)){
                     pin.PaintSurface(surface);
                     Rectangle r=pin.Picture;
+                    Check(surface.GetPixel(r.Left,r.Top).ToArgb()==Color.Red.ToArgb(),"边框不能覆盖原图边缘像素");
+                    Check(surface.GetPixel(r.Left+5,r.Top+3).ToArgb()==source.GetPixel(5,3).ToArgb(),
+                        "贴图显示须保留半透明像素与颜色");
                     int mid=r.Left+r.Width/2;
                     int below=surface.GetPixel(mid,r.Bottom+2).A;
                     Check(r.Size==source.Size && below>0 && below<85 && below>surface.GetPixel(mid,r.Top-3).A,"柔和阴影应向下偏移，图片尺寸保持不变");
@@ -74,6 +92,14 @@ namespace SnapLite
                     var snapped=pins.Snap(pin,new Point(work.Left-r.Left+2,work.Top-r.Top+2));
                     Check(snapped.X+r.Left==work.Left && snapped.Y+r.Top==work.Top,"按图片边缘吸附");
                 }
+                pin.Selected=true;
+                using(var surface=new Bitmap(pin.Width,pin.Height,System.Drawing.Imaging.PixelFormat.Format32bppPArgb)){
+                    pin.PaintSurface(surface);
+                    Rectangle r=pin.Picture;
+                    Check(surface.GetPixel(r.Right-1,r.Bottom-1).A==0 && surface.GetPixel(r.Right,r.Top+10).B==Ui.Accent.B,
+                        "多选蓝框应在图片外侧，不覆盖右下角的透明像素");
+                }
+                pin.Selected=false;
                 Console.WriteLine("PASS light pin shadow outside original pixels, snap excludes margins");
                 pin.Execute("right");
                 pin.Execute("copy");
@@ -107,6 +133,12 @@ namespace SnapLite
                 pins.Toggle();
                 Check(Application.OpenForms.OfType<Pin>().Count(p => p.Visible) == 2, "恢复时丢失贴图");
                 const string gif = "R0lGODlhAQABAIAAAP8AAAAA/yH5BABkAAAALAAAAAABAAEAAAICRAEAIfkEAGQAAAAsAAAAAAEAAQAAAgJMAQA7";
+                pins.Paste(new DataObject("image/gif",Convert.FromBase64String(gif)),offscreen);
+                using(var encoded=pins.Items.Last()){
+                    Check(encoded.Description.Contains("GIF") && encoded.RectangleToScreen(encoded.Picture).Location==offscreen,
+                        "字节格式的动图应保留原始位置");
+                    encoded.Close();
+                }
                 data = new DataObject("GIF", new MemoryStream(Convert.FromBase64String(gif)));
                 pins.Paste(data);
                 var animation = Application.OpenForms.OfType<Pin>().Last();

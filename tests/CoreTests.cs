@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.IO;
+using System.Linq;
 using System.Windows.Forms;
 namespace SnapLite
 {
@@ -24,6 +25,12 @@ namespace SnapLite
             try
             {
                 Settings.Root=dir;
+#if !CORE
+                if(Environment.GetCommandLineArgs().Length==2 && Environment.GetCommandLineArgs()[1]=="--measure-response"){
+                    DesktopTests.MeasureResponse();
+                    return 0;
+                }
+#endif
                 Check(Settings.Get("empty","auto")=="auto","missing config defaults");
                 Settings.Set("name","案例=一");
                 Settings.Reload();
@@ -93,6 +100,20 @@ namespace SnapLite
                 using(var prefs=new Preferences(keys,new AutostartManager(Application.ExecutablePath))){
                     for(int page=0;page<11;page++)prefs.SelectPage(page);
                     Check(prefs.Controls.Count>0,"all preferences sections");
+                    prefs.SelectPage(9);
+                    var choices=prefs.Controls.OfType<Panel>().SelectMany(p=>p.Controls.OfType<Panel>())
+                        .SelectMany(p=>p.Controls.OfType<ComboBox>()).ToArray();
+                    var action=choices.FirstOrDefault(c=>c.Items.Contains("快速提取文字"));
+                    Check(action!=null && action.Text=="开始截图","corner action defaults to capture");
+                    action.SelectedItem="快速提取文字";
+                    Check(Settings.Get("cornerAction","")=="ocr","corner can trigger quick OCR");
+                    Settings.Set("cornerAction",null);
+                    Settings.Set("ocrLanguage","xx-ZZ");
+                    prefs.SelectPage(4);
+                    Check(prefs.Controls.OfType<Panel>().SelectMany(p=>p.Controls.OfType<Panel>())
+                        .SelectMany(p=>p.Controls.OfType<ComboBox>()).Any(c=>c.Text.Contains("xx-ZZ") && c.Text.Contains("未安装")),
+                        "missing OCR languages remain visible");
+                    Settings.Set("ocrLanguage",null);
                 }
                 DesktopTests.Run();
                 CaptureTests.Run();

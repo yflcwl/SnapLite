@@ -117,6 +117,7 @@ namespace SnapLite
             Directory.CreateDirectory(temp);
             try{
                 Settings.Root=temp;Settings.Reload();
+                OutputTests.Run();
                 using(var image=new Bitmap(4,2))
                 using(var montage=new Montage(b=>result=b)){
                     string file=Path.Combine(temp,"local.png");

@@ -7,12 +7,45 @@ using Microsoft.Win32;
 
 namespace SnapLite
 {
+    internal static class TrayIcons
+    {
+        [DllImport("user32.dll",CharSet=CharSet.Unicode)]
+        static extern IntPtr LoadIcon(IntPtr module,IntPtr name);
+        // /win32icon embeds the application icon under ID 32512. Windows owns the shared handle.
+        public static readonly Icon Icon=Icon.FromHandle(LoadIcon(NativeMethods.GetModuleHandle(null),new IntPtr(32512)));
+        static readonly Icon[,] icons=new Icon[3,2];
+        public static Icon Get(bool active)
+        {
+            string style=Settings.Get("trayIcon","app");
+            int i=style=="ring"?1:style=="solid"?2:0,j=active?1:0;
+            if(i==0 && !active)return Icon;
+            if(icons[i,j]!=null)return icons[i,j];
+            using(var b=new Bitmap(32,32))
+            using(var g=Graphics.FromImage(b)){
+                g.SmoothingMode=SmoothingMode.AntiAlias;
+                if(i==0)g.DrawIcon(Icon,new Rectangle(0,0,32,32));
+                else{
+                    if(i==2)g.FillEllipse(Brushes.RoyalBlue,1,1,30,30);
+                    using(var pen=new Pen(i==2?Color.White:Color.DodgerBlue,4)){
+                        g.DrawRectangle(pen,8,8,16,16);
+                        g.DrawLine(pen,13,19,19,13);
+                    }
+                }
+                if(active){
+                    g.FillEllipse(Brushes.White,16,16,16,16);
+                    g.FillEllipse(Brushes.DeepSkyBlue,18,18,12,12);
+                }
+                var h=b.GetHicon();
+                try{return icons[i,j]=(Icon)Icon.FromHandle(h).Clone();}finally{NativeMethods.DestroyIcon(h);}
+            }
+        }
+    }
+
     internal static class Ui
     {
-        public static readonly Icon Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        public static readonly Icon Icon=TrayIcons.Icon;
         public static readonly string[] Fonts={"Microsoft YaHei UI","Segoe UI","SimSun","DengXian"};
         static readonly Font[][] fontSets=new Font[Fonts.Length][];
-        static readonly Icon[,] icons=new Icon[3,2];
         public static Font Text,Small,Title,Bold;
         public static readonly Font Glyph=new Font("Segoe Fluent Icons",12);
         public static readonly int[] Colors={0x1961D6,0x0369B5,0x0657B7,0x294FBB,0x173E88};
@@ -38,31 +71,6 @@ namespace SnapLite
             Tint=Rgb(Dark?0x203F6A:0xDFEDFF);
         }
         public static Color Rgb(int c){return Color.FromArgb(unchecked((int)0xff000000)|c);}
-        public static Icon TrayIcon(bool active)
-        {
-            string style=Settings.Get("trayIcon","app");
-            int i=style=="ring"?1:style=="solid"?2:0,j=active?1:0;
-            if(i==0 && !active)return Icon;
-            if(icons[i,j]!=null)return icons[i,j];
-            using(var b=new Bitmap(32,32))
-            using(var g=Graphics.FromImage(b)){
-                g.SmoothingMode=SmoothingMode.AntiAlias;
-                if(i==0)g.DrawIcon(Icon,new Rectangle(0,0,32,32));
-                else{
-                    if(i==2)g.FillEllipse(Brushes.RoyalBlue,1,1,30,30);
-                    using(var pen=new Pen(i==2?Color.White:Color.DodgerBlue,4)){
-                        g.DrawRectangle(pen,8,8,16,16);
-                        g.DrawLine(pen,13,19,19,13);
-                    }
-                }
-                if(active){
-                    g.FillEllipse(Brushes.White,16,16,16,16);
-                    g.FillEllipse(Brushes.DeepSkyBlue,18,18,12,12);
-                }
-                var h=b.GetHicon();
-                try{return icons[i,j]=(Icon)Icon.FromHandle(h).Clone();}finally{NativeMethods.DestroyIcon(h);}
-            }
-        }
         public static Button Button(string text,bool primary=false)
         {
             var b=new Button{Text=text,AutoEllipsis=true,FlatStyle=FlatStyle.Flat,Font=Text,Height=34,Width=104,

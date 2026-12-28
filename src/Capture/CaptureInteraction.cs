@@ -127,6 +127,7 @@ namespace SnapLite
                 return;
             }
             if (e.Button != MouseButtons.Left) return;
+            controlRequest++;
             string button = ButtonAt(mouse);
             if (button != null) { RunCommand(button); return; }
             if (picking) { CopyColor(); return; }
@@ -227,14 +228,23 @@ namespace SnapLite
             }
         }
 
-        void ResizeArea(int x, int y, int width, int height)
+        void ResizeArea(int x, int y, int width, int height, bool byHeight = false, bool moving = false)
         {
             width = Math.Min(source.Width, Math.Max(1, width));
             height = Math.Min(source.Height, Math.Max(1, height));
-            if (ratio > 0)
+            if (ratio > 0 && !moving)
             {
-                height = Math.Max(1, Math.Min(source.Height, (int)Math.Round(width / ratio)));
-                width = Math.Max(1, Math.Min(source.Width, (int)Math.Round(height * ratio)));
+                if (byHeight) width = Math.Max(1,(int)Math.Round(height * ratio));
+                if (!byHeight || width > source.Width)
+                {
+                    width = Math.Min(width, source.Width);
+                    height = Math.Max(1,(int)Math.Round(width / ratio));
+                    if (height > source.Height)
+                    {
+                        height = source.Height;
+                        width = Math.Max(1,(int)Math.Round(height * ratio));
+                    }
+                }
             }
             area = new Rectangle(Math.Max(0, Math.Min(source.Width - width, x)), Math.Max(0, Math.Min(source.Height - height, y)), width, height);
         }
@@ -258,6 +268,7 @@ namespace SnapLite
                 if (hover != id)
                 {
                     hover = id;
+                    if (tip == null) tip = new ToolTip { InitialDelay = 320, ReshowDelay = 120 };
                     tip.SetToolTip(this, id == null ? "" : (labels[id]+"  "+LocalKey.Hint(id)).TrimEnd());
                     Invalidate();
                 }
@@ -274,7 +285,7 @@ namespace SnapLite
             if (drag == "crop" || drag == "size" || drag == "move")
             {
                 if (drag == "crop") ResizeArea(Math.Min(p.X, anchor.X), Math.Min(p.Y, anchor.Y), Math.Abs(dx), Math.Abs(dy));
-                else if (drag == "move") ResizeArea(previous.X + dx, previous.Y + dy, previous.Width, previous.Height);
+                else if (drag == "move") ResizeArea(previous.X + dx, previous.Y + dy, previous.Width, previous.Height, moving:true);
                 else
                 {
                     int left = previous.Left, top = previous.Top, right = previous.Right, bottom = previous.Bottom;
@@ -282,7 +293,7 @@ namespace SnapLite
                     if (handle <= 2) top = Math.Min(bottom - 1, p.Y);
                     if (handle >= 2 && handle <= 4) right = Math.Max(left + 1, p.X);
                     if (handle >= 4 && handle <= 6) bottom = Math.Max(top + 1, p.Y);
-                    ResizeArea(left, top, right - left, bottom - top);
+                    ResizeArea(left, top, right - left, bottom - top, handle == 1 || handle == 5);
                 }
                 Rebuild();
             }
@@ -388,7 +399,15 @@ namespace SnapLite
             if (picking || (ModifierKeys & Keys.Control) != 0 && area.IsEmpty)
                 lensZoom = Math.Max(3, Math.Min(21, lensZoom + 2 * step));
             else if (area.IsEmpty && windows.Count > 0)
-                level = Math.Max(0, Math.Min(windows.Count - 1, level - step));
+            {
+                if (step < 0 && level == windows.Count - 1 && controlWindow != IntPtr.Zero && drag == "")
+                    QueryControls(new WeakReference(this), controlWindow, mouse, desktop, windows[level], controlRequest);
+                else
+                {
+                    controlRequest++;
+                    level = Math.Max(0, Math.Min(windows.Count - 1, level - step));
+                }
+            }
             else if (selected.Count>0 || (tool!="" && tool!="select" && tool!="lasso"))
             {
                 int clicks=step*Math.Max(1,Math.Abs(e.Delta)/SystemInformation.MouseWheelScrollDelta);
@@ -485,8 +504,8 @@ namespace SnapLite
                     layer.Record();
                     foreach (Mark m in selected) m.Move(x, y);
                 }
-                else if ((key & Keys.Shift) != 0) ResizeArea(area.X, area.Y, area.Width + x, area.Height + y);
-                else ResizeArea(area.X + x, area.Y + y, area.Width, area.Height);
+                else if ((key & Keys.Shift) != 0) ResizeArea(area.X, area.Y, area.Width + x, area.Height + y, y != 0);
+                else ResizeArea(area.X + x, area.Y + y, area.Width, area.Height, moving:true);
                 Rebuild();
                 return true;
             }

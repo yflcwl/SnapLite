@@ -55,26 +55,28 @@ namespace SnapLite
     internal static class History
     {
         public static string Folder { get{return Path.Combine(Settings.Root,"history");} }
+        internal static bool IsHistoryName(string path)
+        {
+            Guid id;
+            string stem=Path.GetFileNameWithoutExtension(path);
+            return String.Equals(Path.GetExtension(path),".png",StringComparison.OrdinalIgnoreCase) &&
+                stem.Length==57 && stem.StartsWith("snap-",StringComparison.OrdinalIgnoreCase) &&
+                stem[24]=='-' && stem.Substring(5,19).All(c=>c>='0' && c<='9') &&
+                Guid.TryParseExact(stem.Substring(25),"N",out id);
+        }
         public static string[] Files()
         {
             if(!Directory.Exists(Folder))return new string[0];
-            return Directory.GetFiles(Folder,"snap-*.png").Where(x=>{
-                Guid id;
-                string stem=Path.GetFileNameWithoutExtension(x);
-                return String.Equals(Path.GetExtension(x),".png",StringComparison.OrdinalIgnoreCase) &&
-                    stem.Length==57 && stem.StartsWith("snap-",StringComparison.OrdinalIgnoreCase) &&
-                    stem[24]=='-' && stem.Substring(5,19).All(c=>c>='0' && c<='9') &&
-                    Guid.TryParseExact(stem.Substring(25),"N",out id);
-            }).OrderByDescending(x=>x,StringComparer.Ordinal).ToArray();
+            return Directory.GetFiles(Folder,"snap-*.png").Where(IsHistoryName).OrderByDescending(x=>x,StringComparer.Ordinal).ToArray();
         }
         static long last;
-        public static void Store(Bitmap image)
+        public static void Store(Bitmap image,MemoryStream png=null)
         {
             if(!Settings.On("history",true))return;
             Directory.CreateDirectory(Folder);
             last=Math.Max(last+1,DateTime.UtcNow.Ticks);
             string path=Path.Combine(Folder,"snap-"+last.ToString("D19")+"-"+Guid.NewGuid().ToString("N")+".png");
-            Images.Save(image,path);
+            Images.Save(image,path,png,false);
             Trim();
         }
         public static void Trim()
@@ -97,7 +99,7 @@ namespace SnapLite
         {
             using(var image=Image.FromFile(path))return new Bitmap(image);
         }
-        public static void Save(Bitmap image,string path)
+        public static void Save(Bitmap image,string path,MemoryStream png=null,bool overwrite=true)
         {
             string ext=Path.GetExtension(path).ToLowerInvariant();
             string temp=path+"."+Guid.NewGuid().ToString("N")+".tmp";
@@ -127,10 +129,14 @@ namespace SnapLite
                             }
                             break;
                         case ".webp": WebP.Encode(image,stream); break;
-                        default: image.Save(stream,ImageFormat.Png); break;
+                        case ".png":
+                            if(png==null)image.Save(stream,ImageFormat.Png);
+                            else png.WriteTo(stream);
+                            break;
+                        default: throw new ArgumentException("请使用 PNG、JPG、BMP、WebP 或 ICO 图片扩展名。");
                     }
                 }
-                if(File.Exists(path))File.Replace(temp,path,null);
+                if(overwrite && File.Exists(path))File.Replace(temp,path,null);
                 else File.Move(temp,path);
             }finally{if(File.Exists(temp))File.Delete(temp);}
         }

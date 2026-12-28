@@ -82,11 +82,21 @@ namespace SnapLite
                 }
                 foreach (string format in new[] { "GIF", "image/gif", "PNG", "image/png", "image/jpeg" })
                 {
-                    var stream = data.GetData(format, false) as Stream;
-                    if (stream == null) continue;
-                    if (stream.CanSeek) stream.Position = 0;
-                    ReadImage(stream,origin);
-                    return;
+                    var value = data.GetData(format, false);
+                    var stream = value as Stream;
+                    if (stream == null && !(value is byte[])) continue;
+                    try
+                    {
+                        if (stream != null)
+                        {
+                            if (stream.CanSeek) stream.Position = 0;
+                            ReadImage(stream, origin);
+                        }
+                        else using (var bytes = new MemoryStream((byte[])value, false)) ReadImage(bytes, origin);
+                        return;
+                    }
+                    catch (ArgumentException) { continue; }
+                    catch (IOException) { continue; }
                 }
                 var image = data.GetData(DataFormats.Bitmap) as Bitmap;
                 if (image != null) { Add((Bitmap)image.Clone(),origin); return; }
@@ -110,7 +120,7 @@ namespace SnapLite
                         if (Regex.IsMatch(address, @"(?i)^data:image/(gif|png|jpe?g|bmp);base64,") && address.Length <= 45 * 1024 * 1024)
                         {
                             using (var bytes = new MemoryStream(Convert.FromBase64String(address.Substring(address.IndexOf(',') + 1))))
-                                ReadImage(bytes);
+                                ReadImage(bytes,origin);
                             return;
                         }
                     }
@@ -154,7 +164,7 @@ namespace SnapLite
                 var bitmap = (Bitmap)Image.FromStream(bytes, false, true);
                 if (ImageAnimator.CanAnimate(bitmap))
                 {
-                    Show(new Pin(this, bitmap, null, bytes));
+                    Show(new Pin(this, bitmap, null, bytes, origin));
                     bytes = null;
                 }
                 else using (bitmap) Add(new Bitmap(bitmap),origin);
