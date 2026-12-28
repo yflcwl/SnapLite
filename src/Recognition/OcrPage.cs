@@ -27,15 +27,17 @@ namespace SnapLite
             if (Words.Count == 0) return "";
             var rows = new List<List<OcrBox>>();
             List<OcrBox> row = null;
-            double baseline = 0;
+            double baseline = 0, rowHeight = 0;
             foreach (var word in Words.OrderBy(w => w.Y + w.Height / 2))
             {
                 double middle = word.Y + word.Height / 2;
-                if (row == null || middle - baseline > Math.Max(word.Height, row[0].Height) * 0.55)
+                if (row == null || middle - baseline > Math.Max(word.Height, rowHeight) * 0.55)
                 {
                     rows.Add(row = new List<OcrBox>());
                     baseline = middle;
+                    rowHeight = 0;
                 }
+                rowHeight = Math.Max(rowHeight,word.Height);
                 row.Add(word);
             }
 
@@ -61,9 +63,22 @@ namespace SnapLite
                         if (!table && word.X - left > height * 0.8)
                             text.Append(' ', Math.Min(120, (int)Math.Round((word.X - left) / (height * 0.55))));
                     }
-                    else if (gap > height * 0.23 || (gap > height * 0.07 &&
-                        (text[text.Length - 1] < 128 || word.Text[0] < 128)))
-                        text.Append(' ');
+                    else
+                    {
+                        char previous=text[text.Length-1], next=word.Text[0];
+                        bool space=gap>height*0.23 || (gap>height*0.07 && (previous<128 || next<128));
+                        if(!table)
+                        {
+                            if("（【《“‘「『".Contains(next) || "）】》”’」』，。；：、！？".Contains(previous) ||
+                               "（【《“‘「『([{".Contains(previous) || "）】》”’」』，。；：、！？,.:;!?)]}".Contains(next))
+                                space=false;
+                            else if(next=='(' && previous>=0x3400 && previous<=0x9fff)
+                                space=false;
+                            else if(previous<128 && next<128 && char.IsLetter(previous) && char.IsLetter(next))
+                                space=gap>height*0.17;
+                        }
+                        if(space)text.Append(' ');
+                    }
                     if(positions!=null){positions.Add(word);offsets.Add(rowStart+text.Length);}
                     text.Append(word.Text);
                     cell.Width = word.X + word.Width - cell.X;

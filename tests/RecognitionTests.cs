@@ -26,6 +26,27 @@ namespace SnapLite
             layout.Words.Add(new OcrBox(4, 41, 42, 20, "华东"));
             Check(layout.Format(true) == "地区\t价格\tTotal\r\n华东\t\t124", "table aligns rows, CJK and empty cells");
             Check(!layout.Format(false).Contains("\t"), "plain text independent from TSV");
+            var mixed = new OcrPage();
+            mixed.Words.AddRange(new[]{
+                new OcrBox(0,0,18,18,"类"),new OcrBox(23,0,9,18,"（"),
+                new OcrBox(35,0,70,18,"Bootstra"),new OcrBox(107,2,10,16,"p"),
+                new OcrBox(123,0,42,18,"Class"),new OcrBox(172,0,62,18,"Loader)"),
+                new OcrBox(237,0,6,18,"："),new OcrBox(250,0,18,18,"用"),
+                new OcrBox(274,0,48,18,"Java"),new OcrBox(328,0,8,18,"8")
+            });
+            var positions=new System.Collections.Generic.List<OcrBox>();
+            var starts=new System.Collections.Generic.List<int>();
+            string formatted=mixed.Format(false,positions,starts);
+            Check(formatted=="类（Bootstrap Class Loader)：用 Java 8" &&
+                starts.Select((at,i)=>formatted.Substring(at,positions[i].Text.Length)==positions[i].Text).All(ok=>ok),
+                "mixed words, punctuation and inline offsets");
+            var shortMarks = new OcrPage();
+            shortMarks.Words.AddRange(new[]{
+                new OcrBox(0,4,16,18,"第"),new OcrBox(20,10,17,2,"一"),new OcrBox(40,4,16,18,"项"),
+                new OcrBox(62,15,4,7,"，"),new OcrBox(75,4,17,18,"完"),new OcrBox(93,4,17,18,"成"),
+                new OcrBox(0,37,17,18,"下"),new OcrBox(19,37,17,18,"行")
+            });
+            Check(shortMarks.Format(false)=="第一项，完成\r\n下行","short glyph and low comma stay in the same row");
             Check(Recognition.Clean("  你 好  世 界  \r\n  Hello    world  ", false) == "你好世界\r\nHello world", "whitespace cleanup keeps newlines");
             Check(Recognition.Clean("今天\r\n晴\r\n\r\nHello\r\nWorld", true) == "今天晴\r\n\r\nHello World", "join lines, keep paragraph boundary");
             Check(!Recognition.IsWebLink("file:///C:/test") && Recognition.IsWebLink("https://example.org/path"), "web links only");
@@ -113,6 +134,40 @@ namespace SnapLite
                 }
                 if(Environment.GetEnvironmentVariable("SNAPLITE_PREVIEW")=="1")
                     File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"sample.tsv"),cells);
+                if(OcrEngine.AvailableRecognizerLanguages.Any(l=>l.LanguageTag.StartsWith("en-")))
+                using(var article=new Bitmap(790,108))
+                using(var context=Graphics.FromImage(article))
+                using(var body=new Font("Microsoft YaHei UI",18,GraphicsUnit.Pixel))
+                using(var mono=new Font("Consolas",16,GraphicsUnit.Pixel))
+                using(var background=new SolidBrush(Color.FromArgb(243,244,244))){
+                    context.Clear(Color.White);
+                    context.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+                    context.DrawString("检查路径",body,Brushes.Black,8,4);
+                    context.DrawString("和函数",body,Brushes.Black,339,4);
+                    context.DrawString("是否正确。",body,Brushes.Black,610,4);
+                    context.DrawString("使用 Java 8 之前的版本，示例文件",body,Brushes.Black,8,39);
+                    context.DrawString("位于目录",body,Brushes.Black,409,39);
+                    context.DrawString("无法被程序直接引用。",body,Brushes.Black,8,82);
+                    Action<int,int,int,string> code=(x,y,width,value)=>{
+                        context.FillRectangle(background,x,y,width,29);
+                        context.DrawString(value,mono,Brushes.DarkSlateGray,x+6,y+5);
+                    };
+                    code(95,2,240,"$APP_HOME/lib/modules");code(405,2,202,"getClassLoader()");
+                    code(304,37,94,"rt.jar");code(496,37,198,"jre/lib/rt.jar");
+                    var actual=Recognition.Extract(article,"auto",false);
+                    var full=actual.Format(false);
+                    Check(full.Contains("$APP_HOME/lib/modules") && full.Contains("getClassLoader()") &&
+                        full.Contains("rt.jar 位于目录 jre/lib/rt.jar") && full.EndsWith("无法被程序直接引用。"),
+                        "mixed Chinese and highlighted code with a tight last line");
+                    Check(full.StartsWith("检查路径") && full.Contains("示例文件"),"rejoin split Chinese glyphs");
+                    var inline=new InlineText(actual,article.Size);
+                    inline.Select(new Rectangle(Point.Empty,article.Size),new Point(467,18),false,true);
+                    Check(inline.Selected=="getClassLoader()","refined identifier remains selectable at its original position");
+                    inline.Key(System.Windows.Forms.Keys.Control|System.Windows.Forms.Keys.C);
+                    Check(Clipboard.GetText()=="getClassLoader()","copy refined selection without extra spaces");
+                    inline.All();inline.Copy();
+                    Check(Clipboard.GetText()==full && full.Split('\n').Length==3,"copy complete mixed paragraph without extra rows");
+                }
             }
         }
     }
