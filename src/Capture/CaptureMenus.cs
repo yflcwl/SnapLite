@@ -86,9 +86,12 @@ namespace SnapLite
             }
             else
             {
+                Mark latest = RecentMark();
+                if (latest != null) layer.Record();
                 Mark style = StyleForTool();
                 change(style);
-                if(draft!=null)change(draft);
+                if (draft != null) change(draft);
+                if (latest != null) change(latest);
                 changed.Add(tool == "letter" ? "letter" : style.Kind);
                 Invalidate();
             }

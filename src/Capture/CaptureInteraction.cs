@@ -211,8 +211,17 @@ namespace SnapLite
         {
             layer.Record();
             layer.Items.Add(draft);
+            recent = draft;
+            recentTool = tool;
             draft = null;
             Rebuild();
+        }
+
+        Mark RecentMark()
+        {
+            if (recent == null || !layer.Items.Contains(recent) || draft != null) return null;
+            if (tool != "" && tool != "select" && tool != "lasso" && recentTool != tool) return null;
+            return recent;
         }
 
         void EditText(Mark item, bool add)
@@ -223,7 +232,12 @@ namespace SnapLite
                 if (!Prompt(add ? "添加文字" : "修改文字", input) || string.IsNullOrWhiteSpace(input.Text)) return;
                 layer.Record();
                 item.Text = input.Text;
-                if (add) layer.Items.Add(item);
+                if (add)
+                {
+                    layer.Items.Add(item);
+                    recent = item;
+                    recentTool = tool;
+                }
                 Rebuild();
             }
         }
@@ -408,7 +422,7 @@ namespace SnapLite
                     level = Math.Max(0, Math.Min(windows.Count - 1, level - step));
                 }
             }
-            else if (selected.Count>0 || (tool!="" && tool!="select" && tool!="lasso"))
+            else if (selected.Count>0 || (tool!="" && tool!="select" && tool!="lasso") || RecentMark()!=null)
             {
                 int clicks=step*Math.Max(1,Math.Abs(e.Delta)/SystemInformation.MouseWheelScrollDelta);
                 bool opacity=(ModifierKeys & Keys.Shift)!=0;
@@ -516,8 +530,11 @@ namespace SnapLite
                     if (draft != null && tool == "poly") CommitMark(); else Complete("copy");
                     break;
                 case Keys.Control | Keys.C:
-                    if (selected.Count == 0) Complete("copy");
-                    else { copies.Clear(); copies.AddRange(selected.ConvertAll(m => m.Copy())); }
+                    Complete("copy");
+                    break;
+                case Keys.Control | Keys.Shift | Keys.C:
+                    copies.Clear();
+                    copies.AddRange(selected.ConvertAll(m => m.Copy()));
                     break;
                 case Keys.Control | Keys.A:
                     draft = null;
@@ -528,6 +545,7 @@ namespace SnapLite
                     break;
                 case Keys.Control | Keys.D:
                 case Keys.Control | Keys.V:
+                case Keys.Control | Keys.Shift | Keys.V:
                     List<Mark> originals = key == (Keys.Control | Keys.D) ? selected : copies;
                     if (originals.Count == 0) break;
                     List<Mark> clones = originals.ConvertAll(m => m.Copy());

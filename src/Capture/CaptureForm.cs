@@ -28,6 +28,8 @@ namespace SnapLite
         volatile int controlRequest;
         static int queryingControls;
         readonly List<Mark> selected = new List<Mark>(), copies = new List<Mark>();
+        Mark recent;
+        string recentTool = "";
         DrawingLayer layer = new DrawingLayer();
         Bitmap source, preview;
         Rectangle area, canvas, previous;

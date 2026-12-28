@@ -13,7 +13,7 @@ namespace SnapLite
         readonly Dictionary<string, Rectangle> buttons = new Dictionary<string, Rectangle>();
         static readonly Dictionary<string, string> labels = new Dictionary<string, string>
         {
-            {"select","选择标注 · Ctrl 多选，Ctrl+A 全选，Alt 拖动克隆，[ ] 旋转"}, {"rect","矩形"}, {"ellipse","椭圆"}, {"arrow","箭头"},
+            {"select","选择标注 · Ctrl 多选，Ctrl+A 全选，Ctrl+Shift+C/V 复制粘贴，Alt 拖动克隆，[ ] 旋转"}, {"rect","矩形"}, {"ellipse","椭圆"}, {"arrow","箭头"},
             {"pen","铅笔"}, {"text","文字"}, {"number","序号"}, {"mosaic","马赛克"}, {"tools","其他标注工具"},
             {"style","颜色与样式 · 滚轮调粗细，Shift + 滚轮调透明度"}, {"undo","撤销"}, {"redo","重做"},
             {"scroll","长截图"}, {"extract","提取文字"}, {"pin","贴到桌面"}, {"save","另存为"},

@@ -281,6 +281,65 @@ namespace SnapLite
                 e.Press(Keys.Enter);
                 Check(calls == 7, "多选缩放");
             }
+            string savedRect = Settings.Get("draw.rect", "");
+            Settings.Set("draw.rect", null);
+            try
+            {
+                using (Editor e = new Editor((action, image) => image.Dispose()))
+                {
+                    e.Press(Keys.R);
+                    e.DragImage(20, 20, 30, 30);
+                    var layer = (DrawingLayer)typeof(CaptureForm).GetField("layer", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(e);
+                    int initial = layer.Items[0].Width;
+                    e.Wheel(120);
+                    Check(layer.Items.Count == 1 && layer.Items[0].Width == initial + 1, "未选中标注时滚轮直接调整刚绘制图形粗细");
+                    e.Press(Keys.V);
+                    e.Wheel(-120);
+                    Check(layer.Items[0].Width == initial, "切换工具后滚轮仍调整上一个图形");
+                }
+            }
+            finally { Settings.Set("draw.rect", savedRect.Length == 0 ? null : savedRect); }
+            bool completed = false;
+            using (Editor e = new Editor((action, image) =>
+            {
+                using (image) Check(action == "copy", "选中标注后 Ctrl+C 应复制截图并结束");
+                completed = true;
+            }))
+            {
+                e.Press(Keys.R);
+                e.DragImage(20, 20, 30, 30);
+                e.Press(Keys.V);
+                e.DragImage(25, 25, 0, 0);
+                e.Press(Keys.Control | Keys.C);
+                Check(completed && e.IsDisposed, "Ctrl+C 完成后关闭截图");
+            }
+            completed = false;
+            using (Editor e = new Editor((action, image) =>
+            {
+                using (image) Check(action == "pin", "选中标注后应能直接贴图");
+                completed = true;
+            }))
+            {
+                e.Press(Keys.R);
+                e.DragImage(20, 20, 30, 30);
+                e.Press(Keys.V);
+                e.DragImage(25, 25, 0, 0);
+                e.Press(Keys.Control | Keys.T);
+                Check(completed && e.IsDisposed, "选中标注后 Ctrl+T 仍贴到桌面");
+            }
+            using (Editor e = new Editor((action, image) => image.Dispose()))
+            {
+                e.Press(Keys.R);
+                e.DragImage(20, 20, 30, 30);
+                e.Press(Keys.V);
+                e.DragImage(25, 25, 0, 0);
+                e.Press(Keys.Control | Keys.Shift | Keys.C);
+                e.Press(Keys.Control | Keys.Shift | Keys.V);
+                var layer = (DrawingLayer)typeof(CaptureForm).GetField("layer", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(e);
+                Check(layer.Items.Count == 2, "Ctrl+Shift+C/V 复制粘贴选中标注");
+                e.Press(Keys.Escape);
+            }
+            Console.WriteLine("PASS wheel edits recent shape and finish actions work with annotations selected");
             using (Bitmap source = new Bitmap(100, 80))
             {
                 using (Graphics g = Graphics.FromImage(source)) g.Clear(Color.White);
