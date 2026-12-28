@@ -1,9 +1,12 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
@@ -30,37 +33,133 @@ namespace SnapLite
             if (selected == null)
                 return new OcrPage { Error = "未安装所选 OCR 语言包。请在 Windows 的语言选项中安装，或在首选项中改选自动。" };
             image.Position = 0;
-            using (var input = image.AsRandomAccessStream())
+            using (var original = new Bitmap(image))
             {
-                var decoder = BitmapDecoder.CreateAsync(input).AsTask().GetAwaiter().GetResult();
-                if (Math.Max(decoder.PixelWidth, decoder.PixelHeight) > OcrEngine.MaxImageDimension)
+                int width = original.Width, height = original.Height;
+                if (Math.Max(width, height) > OcrEngine.MaxImageDimension)
                     return new OcrPage { Error = "图片过大，请将选区长边缩小到 " + OcrEngine.MaxImageDimension + " 像素以内。" };
-                using (var pixels = decoder.GetSoftwareBitmapAsync().AsTask().GetAwaiter().GetResult())
+                double zoom;
+                using (var probe = original.Clone(new Rectangle(0, 0, width, height), PixelFormat.Format32bppArgb))
                 {
-                    var engine = OcrEngine.TryCreateFromLanguage(selected);
-                    if (engine == null) return new OcrPage { Error = WindowsError };
-                    var result = engine.RecognizeAsync(pixels).AsTask().GetAwaiter().GetResult();
-                    if (language == "auto" && selected.LanguageTag.StartsWith("zh") &&
-                        !Regex.IsMatch(result.Text, @"[\u3400-\u9fff]") && Regex.IsMatch(result.Text, "[a-zA-Z]"))
+                    // Small UI text is unreliable at native resolution; Windows OCR peaks near
+                    // 28 px glyph ink height, so upscale small text and leave large text alone.
+                    double lineHeight = EstimateLineHeight(probe);
+                    zoom = lineHeight <= 0 ? 2.0 : lineHeight >= 24 ? 1.0 : Math.Max(1.0, Math.Min(2.0, 28.0 / lineHeight));
+                }
+                zoom = Math.Min(zoom, (double)OcrEngine.MaxImageDimension / Math.Max(width, height));
+                int maxSide = (int)OcrEngine.MaxImageDimension;
+                int scaledWidth = Math.Min(maxSide, Math.Max(1, (int)Math.Round(width * zoom)));
+                int scaledHeight = Math.Min(maxSide, Math.Max(1, (int)Math.Round(height * zoom)));
+                double scaleX = (double)scaledWidth / width, scaleY = (double)scaledHeight / height;
+                using (var prepared = new MemoryStream())
+                {
+                    if (scaledWidth == width && scaledHeight == height)
+                        original.Save(prepared, ImageFormat.Png);
+                    else
                     {
-                        var english = languages.FirstOrDefault(l => l.LanguageTag.StartsWith("en-"));
-                        var second = english == null ? null : OcrEngine.TryCreateFromLanguage(english);
-                        if (second != null)
+                        using (var scaled = new Bitmap(scaledWidth, scaledHeight, PixelFormat.Format24bppRgb))
                         {
-                            var alternative = second.RecognizeAsync(pixels).AsTask().GetAwaiter().GetResult();
-                            if (!string.IsNullOrWhiteSpace(alternative.Text)) { result = alternative; selected = english; }
+                            using (var g = Graphics.FromImage(scaled))
+                            {
+                                g.Clear(Color.White);
+                                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                                g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                                g.CompositingQuality = CompositingQuality.HighQuality;
+                                using (var attributes = new ImageAttributes())
+                                {
+                                    attributes.SetWrapMode(WrapMode.TileFlipXY);
+                                    g.DrawImage(original, new Rectangle(0, 0, scaledWidth, scaledHeight),
+                                        0, 0, width, height, GraphicsUnit.Pixel, attributes);
+                                }
+                            }
+                            scaled.Save(prepared, ImageFormat.Png);
                         }
                     }
-                    var page = new OcrPage { Source = "Windows  ·  " + selected.LanguageTag };
-                    foreach (var word in result.Lines.SelectMany(line => line.Words))
+                    prepared.Position = 0;
+                    using (var input = prepared.AsRandomAccessStream())
                     {
-                        var box = word.BoundingRect;
-                        if (!string.IsNullOrWhiteSpace(word.Text))
-                            page.Words.Add(new OcrBox(box.X, box.Y, box.Width, box.Height, word.Text));
+                        var decoder = BitmapDecoder.CreateAsync(input).AsTask().GetAwaiter().GetResult();
+                        using (var pixels = decoder.GetSoftwareBitmapAsync().AsTask().GetAwaiter().GetResult())
+                        {
+                            var engine = OcrEngine.TryCreateFromLanguage(selected);
+                            if (engine == null) return new OcrPage { Error = WindowsError };
+                            var result = engine.RecognizeAsync(pixels).AsTask().GetAwaiter().GetResult();
+                            if (language == "auto" && selected.LanguageTag.StartsWith("zh") &&
+                                !Regex.IsMatch(result.Text, @"[\u3400-\u9fff]") && Regex.IsMatch(result.Text, "[a-zA-Z]"))
+                            {
+                                var english = languages.FirstOrDefault(l => l.LanguageTag.StartsWith("en-"));
+                                var second = english == null ? null : OcrEngine.TryCreateFromLanguage(english);
+                                if (second != null)
+                                {
+                                    var alternative = second.RecognizeAsync(pixels).AsTask().GetAwaiter().GetResult();
+                                    if (!string.IsNullOrWhiteSpace(alternative.Text)) { result = alternative; selected = english; }
+                                }
+                            }
+                            var page = new OcrPage { Source = "Windows  ·  " + selected.LanguageTag };
+                            foreach (var line in result.Lines)
+                                foreach (var word in line.Words)
+                                {
+                                    var box = word.BoundingRect;
+                                    if (!string.IsNullOrWhiteSpace(word.Text))
+                                        page.Words.Add(new OcrBox(box.X / scaleX, box.Y / scaleY,
+                                            box.Width / scaleX, box.Height / scaleY, word.Text));
+                                }
+                            return page;
+                        }
                     }
-                    return page;
                 }
             }
+        }
+
+        static double EstimateLineHeight(Bitmap image)
+        {
+            int width = image.Width, height = image.Height;
+            var data = image.LockBits(new Rectangle(0, 0, width, height), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+            try
+            {
+                int stride = data.Stride;
+                byte[] pixels = new byte[stride * height];
+                Marshal.Copy(data.Scan0, pixels, 0, pixels.Length);
+                int[] histogram = new int[256];
+                for (int y = 0; y < height; y++)
+                {
+                    int row = y * stride;
+                    for (int x = 0; x < width; x++)
+                    {
+                        int i = row + x * 4;
+                        int lum = (pixels[i + 2] * 77 + pixels[i + 1] * 150 + pixels[i] * 29) >> 8;
+                        histogram[lum]++;
+                    }
+                }
+                int background = 0;
+                for (int i = 1; i < 256; i++) if (histogram[i] > histogram[background]) background = i;
+                int minimum = Math.Max(2, width / 400);
+                var runs = new List<int>();
+                int start = -1;
+                for (int y = 0; y < height; y++)
+                {
+                    int row = y * stride, ink = 0;
+                    for (int x = 0; x < width; x++)
+                    {
+                        int i = row + x * 4;
+                        int lum = (pixels[i + 2] * 77 + pixels[i + 1] * 150 + pixels[i] * 29) >> 8;
+                        if (Math.Abs(lum - background) > 48 && ++ink >= minimum) break;
+                    }
+                    if (ink >= minimum)
+                    {
+                        if (start < 0) start = y;
+                    }
+                    else if (start >= 0)
+                    {
+                        runs.Add(y - start);
+                        start = -1;
+                    }
+                }
+                if (start >= 0) runs.Add(height - start);
+                var candidates = runs.Where(r => r >= 5 && r <= 160).OrderBy(r => r).ToList();
+                return candidates.Count == 0 ? 0 : candidates[candidates.Count / 2];
+            }
+            finally { image.UnlockBits(data); }
         }
 
         public static void Worker()

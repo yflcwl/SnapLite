@@ -97,6 +97,20 @@ namespace SnapLite
                         g.DrawString(table[row, col], f, Brushes.Black, 20 + 350 * col, 10 + 60 * row);
                 string cells=Recognition.Extract(img, "auto", false).Format(true);
                 Check(cells == "Name\tPrice\r\nMilk\t100\r\nTea\t200", "Windows OCR real table to TSV");
+                using (var small = new Bitmap(760, 120))
+                using (var sg = Graphics.FromImage(small))
+                using (var sf = new Font("Microsoft YaHei UI", 16, GraphicsUnit.Pixel))
+                {
+                    sg.Clear(Color.White);
+                    sg.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+                    sg.DrawString("负责加载核心类库 jre/lib/rt.jar 及 C++ 代码", sf, Brushes.Black, 12, 10);
+                    sg.DrawString("通过 getClassLoader 获取，Java 9 已移除 rt.jar", sf, Brushes.Black, 12, 52);
+                    var smallPage = Recognition.Extract(small, "auto", false);
+                    string smallText = smallPage.Format(false);
+                    Check(smallText.Contains("jre/lib/rt.jar") && smallText.Contains("C++") && smallText.Contains("rt.jar") &&
+                        smallPage.Words.All(w => w.X >= -1 && w.Y >= -1 && w.X + w.Width <= small.Width + 1 && w.Y + w.Height <= small.Height + 1),
+                        "small mixed text OCR keeps code tokens and original pixel boxes: " + smallText);
+                }
                 if(Environment.GetEnvironmentVariable("SNAPLITE_PREVIEW")=="1")
                     File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"sample.tsv"),cells);
             }
