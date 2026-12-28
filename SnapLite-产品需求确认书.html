@@ -1,0 +1,479 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SnapLite（轻截）产品需求确认书 · v1.0 已确认</title><style>
+*{box-sizing:border-box}html{scroll-padding-top:20px}body{margin:0;color:#182d4c;font:16px/1.86 "Segoe UI","Microsoft YaHei UI","Microsoft YaHei",sans-serif;background:#f5f8fd}
+a{color:#1459b7;text-underline-offset:4px}aside{position:fixed;width:264px;top:0;bottom:0;padding:32px 19px;background:#0a2043;color:white;overflow:auto}
+.brand{display:flex;align-items:center;font-size:24px;letter-spacing:.2px;font-weight:700;gap:11px;margin:0 10px 26px}.brand svg{width:32px;color:#86bcff}
+aside label{font-size:12px;letter-spacing:2px;color:#a7c0e5;margin-left:12px}nav{margin-top:12px}nav a{display:flex;align-items:center;gap:12px;padding:7px 12px;color:#dfebff;text-decoration:none;font-size:14px;border-radius:6px}
+nav small{font:12px Consolas,monospace;color:#96bcf0}nav a:hover,nav a.active{background:#193e77;color:white}nav a[href="#s12"]{color:#a7cbff}
+main{margin-left:264px;padding:30px clamp(20px,4.2vw,80px) 100px}article{max-width:990px;margin:auto}header,section{margin:0 0 20px;padding:clamp(22px,3.4vw,52px);background:white;border-radius:12px;border:1px solid #dde7f8}
+header{background:#e2efff;border-color:#d0e3ff}h1,h2,h3{line-height:1.4;color:#112c54;margin:0 0 18px;font-weight:700}h1{font-size:clamp(26px,3vw,38px)}h2{display:flex;gap:15px;align-items:baseline;font-size:24px}h2 span{font:500 18px Consolas,monospace;color:#145abb}h3{font-size:18px;margin:26px 0 10px}p{margin:10px 0}p:last-child,.table:last-child,ul:last-child,ol:last-child{margin-bottom:0}header p:first-of-type{font-size:14px;color:#305786}
+header a{display:inline-block;margin:14px 16px 0 0;font-size:14px;font-weight:bold}strong{color:#153c71}li{margin-bottom:6px}li::marker{color:#1862c5}ul,ol{padding-left:1.5em;margin:12px 0}
+code{font:0.92em Consolas,"Microsoft YaHei",monospace;padding:1px 5px;border-radius:4px;border:1px solid #d8e5f4;background:#f3f7ff;overflow-wrap:anywhere}
+.table{margin:18px 0 22px;overflow:auto;border:1px solid #dce7f5;border-radius:8px}table{border-collapse:collapse;width:100%;text-align:left;font-size:15px;line-height:1.75}th,td{padding:12px 15px;vertical-align:top;border-bottom:1px solid #e3ebf7}thead{background:#edf4ff;color:#254b82}tr:last-child td{border-bottom:none}td:first-child{font-weight:600;width:22%;color:#21416c}tr:nth-child(even){background:#fafcff}#s02 td:first-child{width:26%}#s10 td:nth-child(2){width:23%}#s12{border:2px solid #3d84de}#s12 td:first-child{width:9%;color:#1156ac}#s12 td:last-child{width:31%}#s12 p:last-child{background:#edf6ff;padding:15px;border-radius:7px}footer{font-size:13px;color:#536e93}
+@media(max-width:960px){aside{position:static;width:auto;padding:10px 15px}.brand{margin:0 0 4px;font-size:19px}.brand svg{width:23px}aside label{display:none}nav{display:flex;overflow:auto;white-space:nowrap;margin:0}main{margin:0;padding:12px}nav a{padding:4px 9px}section,header{padding:20px}body{font-size:15px}h2{font-size:21px}.table table{min-width:510px}th,td{padding:10px}html{scroll-padding-top:8px}}
+@media print{aside,header a{display:none}main{margin:0;padding:0}body{font-size:10pt;background:white}header,section{padding:0;margin:0 0 22px;border:none!important}table{font-size:9pt}th,td{padding:6px}tr,li{break-inside:avoid}h2,h3{break-after:avoid}h2{font-size:16pt}.table{overflow:visible}a{color:inherit}}
+</style></head><body><aside><div class="brand"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 11V4h7m12 0h7v7M3 21v7h7m12 0h7v-7M11 20l9-9m-1 9h2"/></svg>SnapLite</div><label>需求确认书　/　目录</label><nav><a href="#s01"><small>01</small>确认范围</a><a href="#s02"><small>02</small>启动、托盘与快捷键</a><a href="#s03"><small>03</small>截图、取色与长截图</a><a href="#s04"><small>04</small>标注、编辑与拼接</a><a href="#s05"><small>05</small>桌面贴图</a><a href="#s06"><small>06</small>普通窗口置顶</a><a href="#s07"><small>07</small>本地文字识别与扫码</a><a href="#s08"><small>08</small>截图历史、导出与数据边界</a><a href="#s09"><small>09</small>首选项与便携运行</a><a href="#s10"><small>10</small>轻量化验收</a><a href="#s11"><small>11</small>交付与验收</a><a href="#s12"><small>12</small>已确认的默认行为</a><a href="#s13"><small>13</small>对照依据</a></nav></aside><main><article><header><h1>SnapLite（轻截）产品需求确认书</h1><p><strong>v1.0 已确认 · 2026-12-28 · 开发中</strong><br />
+Windows 11 x64 · 个人使用 · 独立便携版 · 七轮访谈 Q1–Q52</p>
+<p>SnapLite 把截图、标注、贴图、离线文字识别和普通窗口置顶放进一个托盘程序。按 <code>F1</code> 截图，按 <code>F3</code> 将剪贴板内容贴到桌面，按 <code>Ctrl+F1</code> 提取文字，按 <code>Ctrl+Alt+T</code> 切换当前应用窗口的置顶状态。日常空闲时，程序只保留必要的后台逻辑。</p>
+<a href="#s12">查看 7 项已确认默认值 →</a><a href="#s10">查看性能目标 →</a></header><section id="s01"><h2><span>01</span>确认范围</h2><p>本次确认覆盖六个阶段的最终产品。以下以最后一轮有效决定为准。本文记录需求和验收目标，阶段实测情况见项目根目录的《试用验收记录》。</p>
+<p>第 02–09 节描述日常操作，第 10–11 节说明验收要求。第 12 节汇总已确认的默认行为。</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>事项</th>
+<th>最终决定</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>对照范围</td>
+<td>以本机 Snipaste 2.11.3 Windows 免费版和专业版公开功能为基线，保留操作习惯，重新设计界面。下列明确取舍优先。</td>
+</tr>
+<tr>
+<td>截图历史</td>
+<td>默认写入本地，最近 20 张，重启后仍能回看。仅存最终选区的合成图。</td>
+</tr>
+<tr>
+<td>图片导出</td>
+<td>默认关闭自动导出。可按 <code>Ctrl+S</code> 选位置，或主动快速保存到默认目录。</td>
+</tr>
+<tr>
+<td>桌面贴图</td>
+<td>退出时全部关闭，不备份、不恢复、不分组。保留单张和多张贴图操作。</td>
+</tr>
+<tr>
+<td>文字识别</td>
+<td>在本机完成。取消所有翻译、在线 OCR、模型对话、提示词、密钥和翻译快捷键。</td>
+</tr>
+<tr>
+<td>轻量优先</td>
+<td>一个常驻进程，大功能用时加载。默认无后台网络请求、无遥测、无自动更新。</td>
+</tr>
+<tr>
+<td>平台与迁移</td>
+<td>仅 Windows 11 x64，不导入 Snipaste 或 WindowTopMost 的历史、配置或贴图。</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>一次典型操作</strong>　截取带有账号信息的报错，给账号打上马赛克，双击复制，再按 <code>F3</code> 贴到编辑器旁。退出重启后，桌面不再有这张贴图。历史里仍能找到已打码的选区，无法借助历史撤销马赛克，也不会在“图片”文件夹多出一份副本。</p>
+</section><section id="s02"><h2><span>02</span>启动、托盘与快捷键</h2><h3>入口与冲突</h3>
+<ul>
+<li>单实例启动，默认不显示主窗口。托盘左键截图、双击打开首选项、右键展开菜单。点击动作可改，双击不应误触一次截图。</li>
+<li>托盘提供截图、贴图、提取文字、长截图、图片拼接、打开本地图片、显示或隐藏所有贴图、贴图管理、截图历史、点选窗口置顶、已置顶窗口、取消全部窗口置顶、首选项、开机自启、管理员重启、退出。</li>
+<li>默认关闭自启。原有两个程序可继续运行。若快捷键被占用，说明具体按键和受影响的功能，允许重设或从托盘操作。不得自动结束旧程序、删除旧启动项或改写原配置。</li>
+<li>全局及应用内快捷键可录入、禁用、恢复默认。支持为任意支持快捷键的操作绑定全局键、排除指定程序、暂停及恢复全部全局键。发现软件内部重复绑定或系统注册失败时保留原有效绑定。</li>
+</ul>
+<h3>默认按键</h3>
+<div class="table"><table>
+<thead>
+<tr>
+<th>按键</th>
+<th>作用</th>
+<th>生效位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>F1</code></td>
+<td>开始截图</td>
+<td>全局</td>
+</tr>
+<tr>
+<td><code>F3</code></td>
+<td>框选完成后直接贴出含标注的选区，保留剪贴板。截图外读取剪贴板贴图</td>
+<td>全局</td>
+</tr>
+<tr>
+<td><code>Shift+F3</code></td>
+<td>显示或隐藏全部贴图</td>
+<td>全局</td>
+</tr>
+<tr>
+<td><code>Ctrl+F1</code></td>
+<td>直接框选并提取文字</td>
+<td>全局</td>
+</tr>
+<tr>
+<td><code>Ctrl+Alt+T</code></td>
+<td>切换前台普通窗口置顶</td>
+<td>全局</td>
+</tr>
+<tr>
+<td><code>Ctrl+Alt+H</code></td>
+<td>打开截图历史</td>
+<td>全局</td>
+</tr>
+<tr>
+<td><code>Esc</code></td>
+<td>取消当前操作，焦点在普通贴图上时关闭该贴图</td>
+<td>当前交互</td>
+</tr>
+<tr>
+<td><code>Ctrl+S</code></td>
+<td>手动另存为</td>
+<td>截图或贴图</td>
+</tr>
+<tr>
+<td><code>,</code> / <code>.</code></td>
+<td>上一张或下一张历史截图</td>
+<td>截图中</td>
+</tr>
+<tr>
+<td><code>C</code></td>
+<td>复制当前像素颜色</td>
+<td>截图取色时</td>
+</tr>
+</tbody>
+</table></div>
+<p>不注册先前讨论过的翻译快捷键。取色、标注输入和全局热键应按当前交互区分，输入文字时不应误触编辑命令。</p>
+</section><section id="s03"><h2><span>03</span>截图、取色与长截图</h2><h3>截图交互</h3>
+<ol>
+<li><code>F1</code> 冻结屏幕，显示十字光标、像素放大镜、颜色和尺寸。悬停识别窗口及界面控件，滚轮切换父子元素，拖动自由框选。</li>
+<li>选区可移动、拖动边角缩放、按键逐像素微调。显示器位于主屏左侧、跨屏选择或缩放比例不同时，导出像素仍与选区对齐。</li>
+<li>浮动工具栏自动避让屏幕边缘。直接提供常用画图工具、撤销、重做、长截图、提取文字、贴图、保存和复制，低频动作放入“更多”。</li>
+<li>双击选区、按 <code>Enter</code> 或 <code>Ctrl+C</code> 复制并结束。右键逐步返回，<code>Esc</code> 退出。取消不写历史，不改剪贴板。选区可直接贴图。</li>
+<li>标注中允许修改选区、刷新画面及继续编辑。导出的内容以最终可见选区为准。</li>
+</ol>
+<h3>高级能力</h3>
+<div class="table"><table>
+<thead>
+<tr>
+<th>类别</th>
+<th>要求</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>选区</td>
+<td>预设或输入宽高，切换 px / DIP，锁定比例，支持 16:9、4:3、1:1、圆角和重复上次区域。</td>
+</tr>
+<tr>
+<td>捕获</td>
+<td>支持全屏、活动窗口、延时、可选光标、固定区域刷新、多屏及高 DPI。通过 Win 键拖动直接截取的“超级截屏”默认关闭。</td>
+</tr>
+<tr>
+<td>画布</td>
+<td>白板可选纯色或透明背景。保存时可添加边框、阴影。</td>
+</tr>
+<tr>
+<td>取色</td>
+<td>显示像素放大镜，键盘精调，支持 HEX、RGB、HSL、HSV。可自定义或隐藏放大镜。复制后可用 <code>F3</code> 生成可编辑颜色卡片。</td>
+</tr>
+<tr>
+<td>长截图</td>
+<td>手动滚动为默认，也可自动滚动。实时预览、去除重叠、撤回最后一段、停止、完成或取消。拼接失败时保留已成功部分以便重试。</td>
+</tr>
+</tbody>
+</table></div>
+</section><section id="s04"><h2><span>04</span>标注、编辑与拼接</h2><div class="table"><table>
+<thead>
+<tr>
+<th>工具族</th>
+<th>支持能力</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>图形与线条</td>
+<td>矩形、圆角矩形、椭圆、直线、折线、单向及双向箭头、反向及其他箭头样式，实线、虚线、点线。</td>
+</tr>
+<tr>
+<td>画笔与遮挡</td>
+<td>铅笔、马克笔、荧光笔、橡皮擦、马赛克、高斯模糊和纯色遮挡。支持适用工具的矩形、椭圆、圆形范围及 1–5 个笔尖。</td>
+</tr>
+<tr>
+<td>文字与说明</td>
+<td>字体、字号、加粗、斜体、描边宽度及颜色、背景填充、自动递增数字或字母、局部放大镜标注。</td>
+</tr>
+<tr>
+<td>选中与修改</td>
+<td>单选、多选、自由选中、移动、缩放、适用对象旋转、双击改文字、复制、粘贴、拖动克隆、删除、撤销和重做。</td>
+</tr>
+<tr>
+<td>样式</td>
+<td>滚轮直接调粗细，文字和序号调字号，Shift + 滚轮调透明度。分别记忆各工具样式。调色板可自定义、拖动排序、导入及分享。</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>截图选区和贴图均可标注。编辑期间保留对象。复制、导出和写历史时生成合成图，历史重开允许新增标注，不恢复原有可编辑图层。</li>
+<li>可从托盘打开图片、拖到贴图、从剪贴板或历史进入编辑。默认不改原文件，覆盖前明确确认。</li>
+<li>拼接接受本地文件、剪贴板和历史图片。可横排、竖排、拖动排序，设置间距、背景、统一宽高和对齐。结果可继续标注、复制、贴图或保存。</li>
+<li>对遮挡要求严格的内容应使用不透明纯色覆盖。马赛克和模糊可能仍保留可辨识线索。</li>
+</ul>
+</section><section id="s05"><h2><span>05</span>桌面贴图</h2><h3>来源与显示</h3><p>从选区直接贴图时保留截图原位置和原始像素尺寸。轻微的蓝灰阴影仅用于桌面显示，不能进入复制、导出和识别结果。小幅放大缩小以保持文字边缘清晰为目标，回到 100% 应从原图恢复。</p>
+<p><code>F3</code> 支持剪贴板图片、纯文本、HTML、颜色、图片文件及动态 GIF。文字便签可修改内容、字体、颜色和背景。网页图片可经复制或主动拖放加入。透明图片可切换透明、伪透明、浅色或深色棋盘背景。支持多张贴图、虚拟桌面及独立置顶开关。</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>操作</th>
+<th>结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>左键拖动，滚轮，<code>Ctrl+滚轮</code></td>
+<td>移动、缩放、改变透明度。支持输入尺寸或缩放比例。</td>
+</tr>
+<tr>
+<td>双击，<code>Shift+双击</code>，右键框选</td>
+<td>隐藏、切换固定缩略图、指定自由缩略范围。隐藏后可从托盘找回。</td>
+</tr>
+<tr>
+<td><code>1</code> / <code>2</code>，<code>3</code> / <code>4</code>，<code>5</code>，<code>6</code></td>
+<td>静态图片旋转、水平或垂直镜像、灰度、反色。GIF 支持逐帧查看及调速。</td>
+</tr>
+<tr>
+<td>空格，右键，<code>Esc</code></td>
+<td>进入标注、展开菜单、关闭当前贴图。编辑时先退出当前操作。</td>
+</tr>
+<tr>
+<td><code>Alt</code>，拖动中按住 <code>Alt</code></td>
+<td>静止时取色，拖动时临时取消吸附。</td>
+</tr>
+<tr>
+<td><code>Ctrl</code> 点击多张贴图</td>
+<td>批量移动、调整透明度等，保留多选，不创建命名分组。</td>
+</tr>
+</tbody>
+</table></div>
+<h3>管理与穿透</h3>
+<ul>
+<li>支持裁剪、锁定位置、屏幕边缘吸附、贴图相互吸附及全局关闭吸附。右键可提取文字或复制表格。</li>
+<li>单张或全部贴图可鼠标穿透，穿透时透明度可配置。始终保留托盘恢复入口和可设置的解除快捷键。</li>
+<li>贴图管理仅管理当次运行中的窗口。取消分组创建、改名、排序、跨组移动和按组显示。退出后不恢复贴图位置或内容。独立保存的截图历史不受影响。</li>
+</ul>
+</section><section id="s06"><h2><span>06</span>普通窗口置顶</h2><p>复用本人编写的 WindowTopMost。此处操作的是浏览器、编辑器等外部应用，列表和“取消全部”命令与桌面贴图分开。</p>
+<ul>
+<li><code>Ctrl+Alt+T</code> 切换前台窗口置顶。托盘“点选窗口置顶”显示提示，左键选目标，右键或 <code>Esc</code> 取消。点选与框选截图互斥。</li>
+<li>普通标题栏右键菜单加入置顶切换，保留原生还原、移动、缩放、最小化、最大化和关闭操作。原工具已接管时避免重复插入或吞掉鼠标事件。</li>
+<li>托盘显示已置顶数量、状态变化和轻提示，支持逐个取消及全部取消。关闭失效窗口后刷新列表。</li>
+<li>可调整普通窗口透明度，彩色置顶边框默认关闭。退出时撤销本程序施加的置顶及临时外观变化，不影响未由本程序管理的窗口。</li>
+<li>排除桌面、任务栏和 SnapLite 自身窗体。权限不足时给出提示，允许用户主动以管理员身份重启。默认普通权限，不自动提权。</li>
+<li>不提供普通窗口鼠标穿透、按应用记忆置顶或置顶黑名单。程序级快捷键排除仍可用。</li>
+</ul>
+</section><section id="s07"><h2><span>07</span>本地文字识别与扫码</h2><div class="table"><table>
+<thead>
+<tr>
+<th>使用方式</th>
+<th>预期体验</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>普通识别</td>
+<td>在选区或贴图上点“提取文字”。直接在原图文字所在位置拖选、复制、粘贴，支持全选、重新识别和转为便签。保持原窗口，不另开结果框。</td>
+</tr>
+<tr>
+<td>快速识别</td>
+<td>通过快捷键框选，直接复制文字并轻提示。无结果时说明原因，保留原剪贴板。</td>
+</tr>
+<tr>
+<td>排版处理</td>
+<td>自动判断语言，支持中英文及混排，按需扩展日文、韩文等。可保留换行、合并段落、去除多余空格。代码尽量保留换行和缩进。</td>
+</tr>
+<tr>
+<td>表格</td>
+<td>识别行列，复制后粘贴进 Excel 能分到对应单元格。普通文字复制仍可独立使用。</td>
+</tr>
+<tr>
+<td>扫码</td>
+<td>二维码、条形码在本地解码，结果可复制。网址由用户决定是否打开。</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>优先验证 Windows OCR 在无安装包身份的便携版上能否稳定工作。能枚举语言不代表可完成实际识别。缺语言、引擎不可用或能力不够时给出具体提示。</li>
+<li>保留独立本地引擎作为备选，PaddleOCR 为可选增强组件。模型按需获取和加载，空闲后释放。缺少增强组件时应明确哪些能力不可用，不能静默切到云端。</li>
+<li>模型下载由用户主动发起。识别过程不发送图片或文字。不记录识别出的文字、扫码内容或独立 OCR 历史。</li>
+<li>不要求专门的手写识别或公式转 LaTeX。所有翻译入口均取消。</li>
+</ul>
+</section><section id="s08"><h2><span>08</span>截图历史、导出与数据边界</h2><div class="table"><table>
+<thead>
+<tr>
+<th>数据</th>
+<th>写入条件</th>
+<th>保留与清理</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>截图历史</td>
+<td>成功完成截图，记录最终选区合成图。无选区时的整屏冻结画面不写入。</td>
+<td>默认最近 20 张，可调数量、关闭记录、单删或清空。重启保留，超限淘汰最早项。</td>
+</tr>
+<tr>
+<td>用户导出</td>
+<td>手动另存为、快速保存，或用户明确开启自动导出。</td>
+<td>按用户设置保存在指定位置。清空历史不能删除导出文件。</td>
+</tr>
+<tr>
+<td>桌面贴图</td>
+<td>当次运行显示或隐藏。由截图生成时，截图本身可进入截图历史。</td>
+<td>退出清空，既有剪贴板贴图不单独写入历史。</td>
+</tr>
+<tr>
+<td>设置、模型、错误日志</td>
+<td>保存偏好，用户主动获取模型，仅在必要时记录错误。</td>
+<td>不记录图像、识别文字或剪贴板内容，日志限制大小。</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><code>F1</code> 后用 <code>,</code> / <code>.</code> 回放，<code>Ctrl+Alt+H</code> 或托盘打开历史面板。缩略图按需加载，可复制、重新编辑、贴图、保存、加入拼接。</li>
+<li>保存支持 PNG（默认无损）、JPG（可选质量）、BMP、WebP 和 ICO。可设置文件名规则、路径、快速保存、自动保存、边框和阴影。手动保存时支持隐藏遮挡文件对话框的截图窗口，方便配合 Listary。</li>
+<li>支持复制图像、复制为文件、同时复制图像与文件、直接贴图、发送到指定应用、Windows 系统分享及打印。外部应用可配置启动参数。所有外发操作均需用户触发，无图床上传。</li>
+<li>历史中的图片按最终输出像素保存，包括打码效果。除非主动截取全屏，历史不得包含选区外信息。不能通过扩大选区、撤销或读取附带的原图恢复被覆盖内容。</li>
+</ul>
+</section><section id="s09"><h2><span>09</span>首选项与便携运行</h2><ul>
+<li>Windows 11 原生风格，简体中文界面。浅色、深色、跟随系统三种模式。界面、托盘图标和默认标注统一使用蓝色系，取色和用户选择的标注颜色保持原值。可改蓝色色调、字体、托盘图标和通知。线性图标、适度圆角和阴影，悬停提示功能与按键。避免大面积模糊和复杂动画。</li>
+<li>左侧分类、右侧设置。分类包括常规、截图、贴图、标注、文字识别、窗口置顶、快捷键、输出、历史记录、高级设置、关于。修改即时生效，可恢复单项或全部默认值。恢复设置不删除图片。</li>
+<li>高级设置覆盖自定义应用内按键、屏幕触发角、放大镜样式、托盘动作及快捷键排除。基础命令行支持 <code>SnapLite.exe snip</code>、<code>paste</code>、<code>ocr</code>、<code>hide</code> 和 <code>quit</code>，运行中交给同一实例执行。</li>
+<li>解压即可使用。默认在软件目录保存 <code>config.ini</code>、<code>history/</code>、<code>models/</code>、<code>logs/</code>，无需数据库或后台服务。复制整个目录时其中的截图历史也会一起迁移。</li>
+<li>手动替换程序更新。保留用户配置和历史，不自动检查更新。默认不写入系统启动项，仅在用户启用自启等明确操作时做必要的系统集成。</li>
+</ul>
+</section><section id="s10"><h2><span>10</span>轻量化验收</h2><p>以下为同一台 Windows 11 x64 电脑上的验收目标。测试报告须包含实际数字、使用场景、差距和未验证项。不能以目标值代替测试结果。</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>项目</th>
+<th>目标</th>
+<th>验收方式建议</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>空闲内存</td>
+<td>≤ 30 MB</td>
+<td>无贴图、无弹窗，启动稳定后和 OCR 释放后分别记录进程专用工作集。另报带贴图时的占用。</td>
+</tr>
+<tr>
+<td>空闲 CPU</td>
+<td>平均 ≤ 0.1%</td>
+<td>按整机 CPU 使用率口径，稳定后连续采样 5 分钟。</td>
+</tr>
+<tr>
+<td>冷启动</td>
+<td>≤ 1 秒</td>
+<td>首次启动进程到托盘和已成功注册的热键可操作。另报重复启动，不能混作冷启动。</td>
+</tr>
+<tr>
+<td>截图响应</td>
+<td>≤ 100 毫秒</td>
+<td>从触发截图到冻结画面可框选，记录分辨率、显示器数量、首截和连续截图数据。</td>
+</tr>
+<tr>
+<td>空闲驻留</td>
+<td>1 个应用进程，OCR 模型占用为 0</td>
+<td>结束识别并释放后检查进程、模型与后台任务。</td>
+</tr>
+<tr>
+<td>后台联网</td>
+<td>默认 0 次</td>
+<td>分别观察启动、空闲、截图、贴图和本地 OCR。主动下载及显式外部操作单列。</td>
+</tr>
+<tr>
+<td>稳定性</td>
+<td>无持续增长</td>
+<td>循环截图、贴图、识别、关闭，记录内存及窗口、图形资源趋势。</td>
+</tr>
+</tbody>
+</table></div>
+<p>同机、同屏幕配置、同任务对比 Snipaste 2.11.3。原软件不具备或授权条件不允许验证的项目单列。任何数字未达标都保留在报告中。</p>
+</section><section id="s11"><h2><span>11</span>交付与验收</h2><p>对照范围以第 13 节所列资料中适用于 Windows 2.11.3 的公开用户功能为准。正文按场景归纳，没有逐条展开的功能仍须纳入对照。逐项标记“通过、未通过、未验证、明确排除”并附证据，未通过或未验证的项目不能算作完成。后续新版本不自动扩大范围。</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>阶段</th>
+<th>可试用的结果</th>
+<th>重点验收</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1　桌面基础</td>
+<td>托盘、截图、贴图和普通窗口置顶可用</td>
+<td>热键冲突不影响托盘，退出只清理自身更改。</td>
+</tr>
+<tr>
+<td>2　标注编辑</td>
+<td>标注、取色、二次编辑及图片输出</td>
+<td>对象可改，导出与选区一致，打码后不附带原图。</td>
+</tr>
+<tr>
+<td>3　本地识别</td>
+<td>提取文字、表格和扫码</td>
+<td>断网可识别，粘入 Excel 行列正确，结束后释放模型。</td>
+</tr>
+<tr>
+<td>4　长图与历史</td>
+<td>滚动截图、拼接、历史面板</td>
+<td>查看接缝，重启回放，历史和导出相互独立。</td>
+</tr>
+<tr>
+<td>5　高级交互</td>
+<td>高级截图与贴图、命令行、首选项、主题</td>
+<td>Windows 11 混合缩放多屏、快捷键和可访问的穿透恢复入口。</td>
+</tr>
+<tr>
+<td>6　最终验收</td>
+<td>便携包、完整源码、一键编译脚本、使用说明、按键表、逐项验收清单和实测报告</td>
+<td>干净环境启动，核对免费版与专业版公开功能、明确取舍和实测差距。</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>范围外</strong>　旧数据迁移、Windows 10、账号登录、翻译、AI 分析、云端 OCR、图床、录屏、GIF 录制、系统剪贴板历史、贴图分组与重启恢复、自动更新。支持 GIF 播放。仅对照用户功能，不复制第三方品牌资源、购买和授权逻辑。</p>
+</section><section id="s12"><h2><span>12</span>已确认的默认行为</h2><p>以下细节已确认，原位选字与蓝色界面按后续补充要求执行。</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>编号</th>
+<th>默认行为</th>
+<th>理由</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>仅提取文字、扫码或取色不进图片历史。完成复制图片、贴图或保存时，同一次截图只记一条。</td>
+<td>避免只读文字时意外保留图片。</td>
+</tr>
+<tr>
+<td>B</td>
+<td>取消整组管理及 Solo 单独显示模式，保留独立多选和批量操作。</td>
+<td>Q26 取消分组，Q12 保留多选。</td>
+</tr>
+<tr>
+<td>C</td>
+<td>全局保留 <code>Ctrl+Alt+T</code> 给窗口置顶。取色状态用方向键移动取色点，普通选区用方向键移动选区。</td>
+<td>同一按键在同一状态只做一件事。</td>
+</tr>
+<tr>
+<td>D</td>
+<td><code>Ctrl+F1</code> 默认走快速识别，工具栏“提取文字”直接在原位置选字。截图、贴图和历史预览均不另开识别窗，粘贴编辑只影响临时文字。</td>
+<td>两种路径都能一步触达。</td>
+</tr>
+<tr>
+<td>E</td>
+<td>默认不主动加载富文本里的远程资源。需要联网取得网页图片时先提示，只在用户同意后发起请求。</td>
+<td>保持默认无后台请求。</td>
+</tr>
+<tr>
+<td>F</td>
+<td>基础包离线可截图、标注、贴图和置顶。首次识别可使用已有本地引擎。缺少引擎、语言包或表格模型时，允许先手动下载或离线放入组件，准备好后断网使用。</td>
+<td>无需给所有用户捆绑大型模型。</td>
+</tr>
+<tr>
+<td>G</td>
+<td>性能未达标时可交付阶段试用版并列明差距。最终验收须达标，或经你明确接受具体偏差。</td>
+<td>从第一阶段就测量常驻开销，避免最后才发现问题。</td>
+</tr>
+</tbody>
+</table></div>
+<p>六阶段的执行清单只在 OpenSpec 的 <code>tasks.md</code> 维护。</p>
+</section><section id="s13"><h2><span>13</span>对照依据</h2><ul>
+<li><a href="https://zh.snipaste.com/">Snipaste 官方功能简介</a> 与 <a href="https://zh.snipaste.com/download.html">Windows 2.11.3 更新记录</a>用于确定版本和基础操作。</li>
+<li><a href="https://github.com/Snipaste/feedback/wiki/%E4%B8%93%E4%B8%9A%E7%89%88">免费版与专业版对照表</a>、<a href="https://github.com/Snipaste/feedback/wiki/%E5%9F%BA%E7%A1%80%E6%93%8D%E4%BD%9C">基础操作</a>、<a href="https://github.com/Snipaste/feedback/wiki/%E9%AB%98%E7%BA%A7%E8%AE%BE%E7%BD%AE">高级设置</a>用于逐项核对。20 张是本项目约定值。</li>
+<li><a href="https://learn.microsoft.com/en-us/uwp/api/windows.media.ocr?view=winrt-26100">Windows OCR 的桌面应用支持条件</a>用于安排便携性验证。</li>
+<li>本机项目 <code>WindowTopMost</code> 的说明及源码用于核对置顶行为。新程序不依赖原工具进程。</li>
+</ul>
+</section><footer>SnapLite　 /　 v1.0 已确认　 ·　 返回 <a href="#s01">确认范围</a></footer></article></main><script>const links=[...document.querySelectorAll('nav a')];function highlight(){let n=0;links.forEach((a,i)=>{if(document.querySelector(a.hash).getBoundingClientRect().top<innerHeight*.33)n=i});links.forEach((a,i)=>a.classList.toggle('active',i===n))}addEventListener('scroll',highlight,{passive:true});highlight()</script></body></html>

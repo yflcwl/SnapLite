@@ -1,0 +1,6 @@
+ZXing.Net 0.16.11, Copyright Michael Jahn and contributors.
+Based on ZXing, Copyright ZXing authors.
+Distributed under the Apache License 2.0 (see ZXing.LICENSE.txt).
+https://github.com/micjahn/ZXing.Net/
+Unmodified lib/net48/zxing.dll from https://www.nuget.org/packages/ZXing.Net/0.16.11
+SHA-256 52F00A43F9574A411009899A6236F3EFB5B597FBAE0F3163DFEC9CBB0C1F4D38

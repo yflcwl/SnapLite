@@ -1,0 +1,8 @@
+/build/
+/dist/
+*.user
+*.pdb
+/config.ini
+/history/
+/logs/
+/models/
