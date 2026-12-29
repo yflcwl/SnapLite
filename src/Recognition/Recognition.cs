@@ -295,25 +295,18 @@ namespace SnapLite
                 output.Write(new JavaScriptSerializer().Serialize(page));
         }
 
-        // PP-OCRv4 runs from the user's local environment. Only image bytes enter stdin.
-        const string PaddleCommand = @"-I -B -c ""import json,sys
-def guard(event,args):
-    if event in ('socket.connect','socket.getaddrinfo','socket.sendto'): raise PermissionError()
-sys.addaudithook(guard)
-from rapidocr_onnxruntime import RapidOCR
-items,_=RapidOCR()(sys.stdin.buffer.read().removeprefix(b'\xef\xbb\xbf'))
-words=[]
-for box,text,score in items or []:
-    x,y=zip(*box)
-    if text.strip(): words.append(dict(X=float(min(x)),Y=float(min(y)),Width=float(max(x)-min(x)),Height=float(max(y)-min(y)),Text=text))
-print(json.dumps(dict(Source='PaddleOCR / RapidOCR',Words=words)))""";
-
         internal static string PaddlePath {get{return Path.Combine(AppDomain.CurrentDomain.BaseDirectory, @"models\paddle\Scripts\python.exe");}}
         internal static OcrPage Extract(Bitmap image, string language, bool paddle)
         {
             var executable = paddle ? PaddlePath : Application.ExecutablePath;
             if (paddle && !File.Exists(executable)) return new OcrPage { Error = PaddleError };
-            var start = new ProcessStartInfo(executable, paddle ? PaddleCommand : "--ocr-worker") {
+            string command = "--ocr-worker";
+            if (paddle)
+            {
+                using (var reader = new StreamReader(typeof(Recognition).Assembly.GetManifestResourceStream("SnapLite.PaddleWorker.py")))
+                    command = "-I -B -X utf8 -c \"" + reader.ReadToEnd().Replace("\"","\\\"") + "\"";
+            }
+            var start = new ProcessStartInfo(executable, command) {
                 UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true,
                 RedirectStandardOutput = true, StandardOutputEncoding = Encoding.UTF8, RedirectStandardError = true
             };

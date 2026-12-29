@@ -10,6 +10,7 @@ if($Core){
 }else{
     $sdk=Get-ChildItem -Path 'C:\Program Files (x86)\Windows Kits\10\UnionMetadata\10.*\Windows.winmd' | Sort-Object FullName -Descending | Select-Object -First 1
     if(!$sdk){throw 'Install the Windows 11 SDK first.'}
+    $flags+='/resource:src\Recognition\PaddleWorker.py,SnapLite.PaddleWorker.py'
     $flags+=@("/r:$($sdk.FullName)",'/r:System.Runtime.WindowsRuntime.dll','/r:System.Runtime.dll','/r:System.Runtime.InteropServices.WindowsRuntime.dll','/r:System.Collections.dll','/r:vendor\recognition\zxing.dll')
     $wpf=Join-Path (Split-Path $compiler) WPF
     $flags+=@("/r:$wpf\UIAutomationClient.dll","/r:$wpf\UIAutomationTypes.dll","/r:$wpf\WindowsBase.dll")

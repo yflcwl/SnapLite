@@ -95,7 +95,7 @@ namespace SnapLite
                 g.Clear(Color.White);
                 Check(string.IsNullOrEmpty(Recognition.Scan(img)), "blank barcode");
                 if (Environment.GetEnvironmentVariable("SNAPLITE_LANGUAGE") != null) throw new Exception("Missing OCR worker dispatch");
-                if (!File.Exists(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, @"models\paddle\Scripts\python.exe")))
+                if (!File.Exists(Recognition.PaddlePath))
                     Check(!string.IsNullOrEmpty(Recognition.Extract(img, "auto", true).Error), "absent optional local engine");
                 var blank = Recognition.Extract(img, "auto", false);
                 Check(string.IsNullOrEmpty(blank.Error) && string.IsNullOrEmpty(blank.Format(false)), "blank result");
@@ -167,6 +167,28 @@ namespace SnapLite
                     Check(Clipboard.GetText()=="getClassLoader()","copy refined selection without extra spaces");
                     inline.All();inline.Copy();
                     Check(Clipboard.GetText()==full && full.Split('\n').Length==3,"copy complete mixed paragraph without extra rows");
+                    if(File.Exists(Recognition.PaddlePath)){
+                        const string expected="检查路径 $APP_HOME/lib/modules 和函数 getClassLoader() 是否正确。\r\n"+
+                            "使用 Java 8 之前的版本，示例文件 rt.jar 位于目录 jre/lib/rt.jar\r\n无法被程序直接引用。";
+                        var enhanced=Recognition.Extract(article,"auto",true);
+                        var textLayer=new InlineText(enhanced,article.Size);
+                        textLayer.All();textLayer.Copy();
+                        Check(enhanced.Error==null && Clipboard.GetText()==expected,"offline engine copies the complete mixed paragraph");
+                        textLayer.Select(new Rectangle(Point.Empty,article.Size),new Point(467,18),false,true);
+                        Check(textLayer.Selected=="getClassLoader()","offline engine selects the original identifier");
+                        Check(Recognition.Extract(img,"auto",true).Format(true)==cells,"offline engine preserves table columns");
+                        context.Clear(Color.White);
+                        context.DrawString("○ Java 8 示例 Platform Class Loader",body,Brushes.Blue,8,6);
+                        context.DrawString("getParent() 返回 null",body,Brushes.Black,8,40);
+                        context.DrawString("/usr/lib/ext",mono,Brushes.Black,8,78);
+                        context.DrawString("readIO",mono,Brushes.Black,320,78);
+                        using(var rule=new SolidBrush(Color.FromArgb(170,255,0,0)))
+                            context.FillRectangle(rule,183,0,6,article.Height);
+                        string ruledText=Recognition.Extract(article,"auto",true).Format(false);
+                        Check(ruledText.Contains("Java 8 示例 Platform Class Loader") && ruledText.Contains("getParent() 返回 null")
+                            && ruledText.Contains("/usr/lib/ext") && ruledText.EndsWith("readIO"),
+                            "offline engine preserves identifiers and paths under a translucent rule: "+ruledText);
+                    }
                 }
             }
         }

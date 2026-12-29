@@ -10,6 +10,7 @@ namespace SnapLite
     {
         public double X, Y, Width, Height;
         public string Text;
+        public bool? SpaceBefore {get;set;}
         public OcrBox() { }
         public OcrBox(double x, double y, double width, double height, string text)
         {
@@ -77,7 +78,7 @@ namespace SnapLite
                             else if(previous<128 && next<128 && char.IsLetter(previous) && char.IsLetter(next))
                                 space=gap>height*0.17;
                         }
-                        if(space)text.Append(' ');
+                        if(word.SpaceBefore ?? space)text.Append(' ');
                     }
                     if(positions!=null){positions.Add(word);offsets.Add(rowStart+text.Length);}
                     text.Append(word.Text);
