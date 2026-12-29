@@ -93,7 +93,8 @@ namespace SnapLite
                 if (draft != null) change(draft);
                 if (latest != null) change(latest);
                 changed.Add(tool == "letter" ? "letter" : style.Kind);
-                Invalidate();
+                if (latest != null) Rebuild();
+                else Invalidate();
             }
         }
 

@@ -293,6 +293,13 @@ namespace SnapLite
                     int initial = layer.Items[0].Width;
                     e.Wheel(120);
                     Check(layer.Items.Count == 1 && layer.Items[0].Width == initial + 1, "未选中标注时滚轮直接调整刚绘制图形粗细");
+                    var preview = typeof(CaptureForm).GetField("preview", BindingFlags.Instance | BindingFlags.NonPublic);
+                    Func<int> edgeAlpha = () => ((Bitmap)preview.GetValue(e)).GetPixel(17, 35).A;
+                    Check(edgeAlpha() == 0, "细框预览不应覆盖外侧像素");
+                    e.Wheel(360);
+                    Check(edgeAlpha() > 0, "松开鼠标后滚轮加粗应立即更新矩形预览");
+                    e.Wheel(-360);
+                    Check(edgeAlpha() == 0, "滚轮调细应立即清除旧框线");
                     e.Press(Keys.V);
                     e.Wheel(-120);
                     Check(layer.Items[0].Width == initial, "切换工具后滚轮仍调整上一个图形");
